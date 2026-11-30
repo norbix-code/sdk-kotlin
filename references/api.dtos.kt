@@ -1,5 +1,5 @@
 /* Options:
-Date: 2026-11-26 14:47:19
+Date: 2026-11-30 13:02:29
 Version: 10.20
 Tip: To override a DTO option, remove "//" prefix before updating
 BaseUrl: http://localhost:5002
@@ -2305,6 +2305,35 @@ open class GetSignedUrlRequest : CodeMashRequestBase(), IReturn<GetSignedUrlResp
 /**
 * Files
 */
+@Route(Path="/{version}/files/{filesIntegrationId}/import", Verbs="POST")
+@Api(Description="Files")
+@DataContract
+open class ImportFileFromUrlRequest : CodeMashRequestBase(), IReturn<ImportFileFromUrlResponse>
+{
+    @DataMember
+    open var filesIntegrationId:String? = null
+
+    @DataMember
+    open var url:String? = null
+
+    @DataMember
+    open var path:String? = null
+
+    @DataMember
+    open var fileName:String? = null
+
+    @DataMember
+    open var ownerUserId:String? = null
+
+    @DataMember
+    open var reassignOwner:Boolean? = null
+    companion object { private val responseType = ImportFileFromUrlResponse::class.java }
+    override fun getResponseType(): Any? = ImportFileFromUrlRequest.responseType
+}
+
+/**
+* Files
+*/
 @Route(Path="/{version}/files/{filesIntegrationId}", Verbs="GET")
 @Api(Description="Files")
 @DataContract
@@ -2866,10 +2895,10 @@ open class ResumeCodeWorkflowRun : CodeMashRequestBase(), IReturn<WorkflowRunRes
 }
 
 /**
-* Beta: what a workflow's one-click link will do — no sign-in, nothing changes. POST the same URL to answer.
+* What a workflow's one-click link will do — no sign-in, nothing changes. POST the same URL to answer.
 */
 @Route(Path="/{version}/code/workflows/resume/{Token}", Verbs="GET")
-@Api(Description="Beta: what a workflow's one-click link will do — no sign-in, nothing changes. POST the same URL to answer.")
+@Api(Description="What a workflow's one-click link will do — no sign-in, nothing changes. POST the same URL to answer.")
 @DataContract
 open class OpenCodeWorkflowResumeLink : RequestBase(), IReturn<CodeWorkflowResumeLinkResponse>
 {
@@ -2884,10 +2913,10 @@ open class OpenCodeWorkflowResumeLink : RequestBase(), IReturn<CodeWorkflowResum
 }
 
 /**
-* Beta: answers a workflow's waiting step with a one-click link — no sign-in; the run goes on as the workflow's execution identity.
+* Answers a workflow's waiting step with a one-click link — no sign-in; the run goes on as the workflow's execution identity.
 */
 @Route(Path="/{version}/code/workflows/resume/{Token}", Verbs="POST")
-@Api(Description="Beta: answers a workflow's waiting step with a one-click link — no sign-in; the run goes on as the workflow's execution identity.")
+@Api(Description="Answers a workflow's waiting step with a one-click link — no sign-in; the run goes on as the workflow's execution identity.")
 @DataContract
 open class UseCodeWorkflowResumeLink : RequestBase(), IReturn<WorkflowRunResponse>
 {
@@ -3631,6 +3660,30 @@ open class MakeFolderPublicRequest : CodeMashRequestBase(), IReturn<IdResponse>
     override fun getResponseType(): Any? = MakeFolderPublicRequest.responseType
 }
 
+@Route(Path="/{version}/files/upload-link/commit", Verbs="POST")
+open class CommitFileUploadLink : CodeMashRequestBase(), IReturn<EmptyResponse>
+{
+    /**
+    * The files integration id, as given to request_file_upload_link.
+    */
+    @ApiMember(Description="The files integration id, as given to request_file_upload_link.", IsRequired=true)
+    open var filesIntegrationId:String? = null
+
+    /**
+    * The same Path as given to request_file_upload_link.
+    */
+    @ApiMember(Description="The same Path as given to request_file_upload_link.", IsRequired=true)
+    open var path:String? = null
+
+    /**
+    * Optional. The name people see; the last part of Path when absent.
+    */
+    @ApiMember(Description="Optional. The name people see; the last part of Path when absent.")
+    open var fileName:String? = null
+    companion object { private val responseType = EmptyResponse::class.java }
+    override fun getResponseType(): Any? = CommitFileUploadLink.responseType
+}
+
 @Route(Path="/{version}/files/item", Verbs="GET")
 open class GetFile : CodeMashRequestBase(), IReturn<GetFileResponse>
 {
@@ -3665,6 +3718,66 @@ open class GetFolderFiles : CodeMashListPaginationRequestBase(), IReturn<GetFold
     open var path:String? = null
     companion object { private val responseType = GetFolderFilesResponse::class.java }
     override fun getResponseType(): Any? = GetFolderFiles.responseType
+}
+
+@Route(Path="/{version}/files/import", Verbs="POST")
+open class ImportFileFromLink : CodeMashRequestBase(), IReturn<ImportFileFromLinkResponse>
+{
+    /**
+    * The files integration id to store into, from get_files_integrations.
+    */
+    @ApiMember(Description="The files integration id to store into, from get_files_integrations.", IsRequired=true)
+    open var filesIntegrationId:String? = null
+
+    /**
+    * The public https link of the file. Signed links are fine; their query is never shown or logged.
+    */
+    @ApiMember(Description="The public https link of the file. Signed links are fine; their query is never shown or logged.", IsRequired=true)
+    open var url:String? = null
+
+    /**
+    * Where the file goes, folders included, e.g. marketing/launch/scene-1.mp4.
+    */
+    @ApiMember(Description="Where the file goes, folders included, e.g. marketing/launch/scene-1.mp4.", IsRequired=true)
+    open var path:String? = null
+
+    /**
+    * Optional. The name people see; the last part of Path when absent.
+    */
+    @ApiMember(Description="Optional. The name people see; the last part of Path when absent.")
+    open var fileName:String? = null
+    companion object { private val responseType = ImportFileFromLinkResponse::class.java }
+    override fun getResponseType(): Any? = ImportFileFromLink.responseType
+}
+
+@Route(Path="/{version}/files/upload-link", Verbs="POST")
+open class RequestFileUploadLink : CodeMashRequestBase(), IReturn<RequestFileUploadLinkResponse>
+{
+    /**
+    * The files integration id to store into, from get_files_integrations.
+    */
+    @ApiMember(Description="The files integration id to store into, from get_files_integrations.", IsRequired=true)
+    open var filesIntegrationId:String? = null
+
+    /**
+    * Where the file goes, folders included, e.g. marketing/launch/cover.png.
+    */
+    @ApiMember(Description="Where the file goes, folders included, e.g. marketing/launch/cover.png.", IsRequired=true)
+    open var path:String? = null
+
+    /**
+    * The file's media type, e.g. image/png or video/mp4. Send the same value as the PUT's Content-Type header.
+    */
+    @ApiMember(Description="The file's media type, e.g. image/png or video/mp4. Send the same value as the PUT's Content-Type header.", IsRequired=true)
+    open var fileContentType:String? = null
+
+    /**
+    * Optional. How long the link works, in seconds (default 15 minutes).
+    */
+    @ApiMember(Description="Optional. How long the link works, in seconds (default 15 minutes).")
+    open var expirationSeconds:Int? = null
+    companion object { private val responseType = RequestFileUploadLinkResponse::class.java }
+    override fun getResponseType(): Any? = RequestFileUploadLink.responseType
 }
 
 /**
@@ -5364,6 +5477,15 @@ open class GetSignedUrlResponse : ResponseBase()
     open var url:String? = null
 }
 
+open class ImportFileFromUrlResponse : ResponseBase()
+{
+    open var path:String? = null
+    open var fileName:String? = null
+    open var sizeBytes:Long? = null
+    open var contentType:String? = null
+    open var verified:Boolean? = null
+}
+
 open class ListFilesResponse : ResponseBase()
 {
     open var list:PaginatedResponse<FileResourceRefDto>? = null
@@ -5552,6 +5674,23 @@ open class GetFolderFilesResponse : ResponseBase()
     open var list:PaginatedResponse<FileResourceRefDto>? = null
     open var folders:IList<String>? = null
     open var publicFolders:IList<PublicFolderDto>? = null
+}
+
+open class ImportFileFromLinkResponse : ResponseBase()
+{
+    open var path:String? = null
+    open var fileName:String? = null
+    open var sizeBytes:Long? = null
+    open var contentType:String? = null
+    open var verified:Boolean? = null
+}
+
+open class RequestFileUploadLinkResponse : ResponseBase()
+{
+    open var uploadUrl:String? = null
+    open var method:String? = null
+    open var contentType:String? = null
+    open var next:String? = null
 }
 
 open class GetCollectionImportResponse : ResponseBase()
