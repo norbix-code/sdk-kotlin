@@ -1,5 +1,5 @@
 /* Options:
-Date: 2026-11-26 14:47:20
+Date: 2026-11-30 13:02:29
 Version: 10.20
 Tip: To override a DTO option, remove "//" prefix before updating
 BaseUrl: http://localhost:5001
@@ -3174,9 +3174,9 @@ open class GetAuthorizationSettings : CodeMashRequestBase(), IReturn<GetAuthoriz
 open class GetMembershipEmailBindings : CodeMashRequestBase(), IReturn<GetMembershipEmailBindingsResponse>
 {
     /**
-    * Welcome, Verification, PasswordReset, Invitation, Deactivation or LoginAlert.
+    * Welcome, Verification, PasswordReset, Invitation, Deactivation, LoginAlert or PasswordChanged.
     */
-    @ApiMember(Description="Welcome, Verification, PasswordReset, Invitation, Deactivation or LoginAlert.", IsRequired=true)
+    @ApiMember(Description="Welcome, Verification, PasswordReset, Invitation, Deactivation, LoginAlert or PasswordChanged.", IsRequired=true)
     open var setting:String? = null
 
     /**
@@ -3299,15 +3299,27 @@ open class UpdateAuthorizationSettings : CodeMashRequestBase(), IReturn<EmptyRes
     open var welcomeEmailTemplate:String? = null
 
     /**
-    * With a template setting (RegistrationTemplate, PasswordResetTemplate, UserInvitationTemplate, UserVerificationTemplate, UserDeactivationTemplate) or Setting = 'EmailBindings': the values of the template's tokens Norbix does not fill (GET membership/settings/email-bindings lists them). Omit = keep the stored ones; the save is refused while a token has no value.
+    * Setting = 'AllowPasswordChangedEmail': true = a password change or a finished reset sends the "Your password was changed" security e-mail (the default), false = it sends nothing.
     */
-    @ApiMember(Description="With a template setting (RegistrationTemplate, PasswordResetTemplate, UserInvitationTemplate, UserVerificationTemplate, UserDeactivationTemplate) or Setting = 'EmailBindings': the values of the template's tokens Norbix does not fill (GET membership/settings/email-bindings lists them). Omit = keep the stored ones; the save is refused while a token has no value.")
+    @ApiMember(Description="Setting = 'AllowPasswordChangedEmail': true = a password change or a finished reset sends the \"Your password was changed\" security e-mail (the default), false = it sends nothing.")
+    open var allowPasswordChangedEmail:Boolean? = null
+
+    /**
+    * Setting = 'PasswordChangedTemplate': the "Password changed" e-mail template id (tmpl_…) of this environment; empty = the built-in "Password changed" template.
+    */
+    @ApiMember(Description="Setting = 'PasswordChangedTemplate': the \"Password changed\" e-mail template id (tmpl_…) of this environment; empty = the built-in \"Password changed\" template.")
+    open var passwordChangedEmailTemplate:String? = null
+
+    /**
+    * With a template setting (RegistrationTemplate, PasswordResetTemplate, UserInvitationTemplate, UserVerificationTemplate, UserDeactivationTemplate, PasswordChangedTemplate) or Setting = 'EmailBindings': the values of the template's tokens Norbix does not fill (GET membership/settings/email-bindings lists them). Omit = keep the stored ones; the save is refused while a token has no value.
+    */
+    @ApiMember(Description="With a template setting (RegistrationTemplate, PasswordResetTemplate, UserInvitationTemplate, UserVerificationTemplate, UserDeactivationTemplate, PasswordChangedTemplate) or Setting = 'EmailBindings': the values of the template's tokens Norbix does not fill (GET membership/settings/email-bindings lists them). Omit = keep the stored ones; the save is refused while a token has no value.")
     open var bindings:ArrayList<MembershipTokenBindingDto>? = null
 
     /**
-    * Setting = 'EmailBindings': which e-mail the bindings are for (Welcome, Verification, PasswordReset, Invitation, Deactivation, LoginAlert).
+    * Setting = 'EmailBindings': which e-mail the bindings are for (Welcome, Verification, PasswordReset, Invitation, Deactivation, LoginAlert, PasswordChanged).
     */
-    @ApiMember(Description="Setting = 'EmailBindings': which e-mail the bindings are for (Welcome, Verification, PasswordReset, Invitation, Deactivation, LoginAlert).")
+    @ApiMember(Description="Setting = 'EmailBindings': which e-mail the bindings are for (Welcome, Verification, PasswordReset, Invitation, Deactivation, LoginAlert, PasswordChanged).")
     open var bindingsEvent:String? = null
 
     open var minLength:Int? = null
@@ -7593,10 +7605,10 @@ open class ResumeCodeWorkflowRun : CodeMashRequestBase(), IReturn<WorkflowRunRes
 }
 
 /**
-* Beta: what a workflow's one-click link will do — no sign-in, nothing changes. POST the same URL to answer.
+* What a workflow's one-click link will do — no sign-in, nothing changes. POST the same URL to answer.
 */
 @Route(Path="/{version}/code/workflows/resume/{Token}", Verbs="GET")
-@Api(Description="Beta: what a workflow's one-click link will do — no sign-in, nothing changes. POST the same URL to answer.")
+@Api(Description="What a workflow's one-click link will do — no sign-in, nothing changes. POST the same URL to answer.")
 @DataContract
 open class OpenCodeWorkflowResumeLink : RequestBase(), IReturn<CodeWorkflowResumeLinkResponse>
 {
@@ -7611,10 +7623,10 @@ open class OpenCodeWorkflowResumeLink : RequestBase(), IReturn<CodeWorkflowResum
 }
 
 /**
-* Beta: answers a workflow's waiting step with a one-click link — no sign-in; the run goes on as the workflow's execution identity.
+* Answers a workflow's waiting step with a one-click link — no sign-in; the run goes on as the workflow's execution identity.
 */
 @Route(Path="/{version}/code/workflows/resume/{Token}", Verbs="POST")
-@Api(Description="Beta: answers a workflow's waiting step with a one-click link — no sign-in; the run goes on as the workflow's execution identity.")
+@Api(Description="Answers a workflow's waiting step with a one-click link — no sign-in; the run goes on as the workflow's execution identity.")
 @DataContract
 open class UseCodeWorkflowResumeLink : RequestBase(), IReturn<WorkflowRunResponse>
 {
@@ -10653,6 +10665,30 @@ open class MakeFolderPublicRequest : CodeMashRequestBase(), IReturn<IdResponse>
     override fun getResponseType(): Any? = MakeFolderPublicRequest.responseType
 }
 
+@Route(Path="/{version}/files/upload-link/commit", Verbs="POST")
+open class CommitFileUploadLink : CodeMashRequestBase(), IReturn<EmptyResponse>
+{
+    /**
+    * The files integration id, as given to request_file_upload_link.
+    */
+    @ApiMember(Description="The files integration id, as given to request_file_upload_link.", IsRequired=true)
+    open var filesIntegrationId:String? = null
+
+    /**
+    * The same Path as given to request_file_upload_link.
+    */
+    @ApiMember(Description="The same Path as given to request_file_upload_link.", IsRequired=true)
+    open var path:String? = null
+
+    /**
+    * Optional. The name people see; the last part of Path when absent.
+    */
+    @ApiMember(Description="Optional. The name people see; the last part of Path when absent.")
+    open var fileName:String? = null
+    companion object { private val responseType = EmptyResponse::class.java }
+    override fun getResponseType(): Any? = CommitFileUploadLink.responseType
+}
+
 @Route(Path="/{version}/files/item", Verbs="GET")
 open class GetFile : CodeMashRequestBase(), IReturn<GetFileResponse>
 {
@@ -10687,6 +10723,66 @@ open class GetFolderFiles : CodeMashListPaginationRequestBase(), IReturn<GetFold
     open var path:String? = null
     companion object { private val responseType = GetFolderFilesResponse::class.java }
     override fun getResponseType(): Any? = GetFolderFiles.responseType
+}
+
+@Route(Path="/{version}/files/import", Verbs="POST")
+open class ImportFileFromLink : CodeMashRequestBase(), IReturn<ImportFileFromLinkResponse>
+{
+    /**
+    * The files integration id to store into, from get_files_integrations.
+    */
+    @ApiMember(Description="The files integration id to store into, from get_files_integrations.", IsRequired=true)
+    open var filesIntegrationId:String? = null
+
+    /**
+    * The public https link of the file. Signed links are fine; their query is never shown or logged.
+    */
+    @ApiMember(Description="The public https link of the file. Signed links are fine; their query is never shown or logged.", IsRequired=true)
+    open var url:String? = null
+
+    /**
+    * Where the file goes, folders included, e.g. marketing/launch/scene-1.mp4.
+    */
+    @ApiMember(Description="Where the file goes, folders included, e.g. marketing/launch/scene-1.mp4.", IsRequired=true)
+    open var path:String? = null
+
+    /**
+    * Optional. The name people see; the last part of Path when absent.
+    */
+    @ApiMember(Description="Optional. The name people see; the last part of Path when absent.")
+    open var fileName:String? = null
+    companion object { private val responseType = ImportFileFromLinkResponse::class.java }
+    override fun getResponseType(): Any? = ImportFileFromLink.responseType
+}
+
+@Route(Path="/{version}/files/upload-link", Verbs="POST")
+open class RequestFileUploadLink : CodeMashRequestBase(), IReturn<RequestFileUploadLinkResponse>
+{
+    /**
+    * The files integration id to store into, from get_files_integrations.
+    */
+    @ApiMember(Description="The files integration id to store into, from get_files_integrations.", IsRequired=true)
+    open var filesIntegrationId:String? = null
+
+    /**
+    * Where the file goes, folders included, e.g. marketing/launch/cover.png.
+    */
+    @ApiMember(Description="Where the file goes, folders included, e.g. marketing/launch/cover.png.", IsRequired=true)
+    open var path:String? = null
+
+    /**
+    * The file's media type, e.g. image/png or video/mp4. Send the same value as the PUT's Content-Type header.
+    */
+    @ApiMember(Description="The file's media type, e.g. image/png or video/mp4. Send the same value as the PUT's Content-Type header.", IsRequired=true)
+    open var fileContentType:String? = null
+
+    /**
+    * Optional. How long the link works, in seconds (default 15 minutes).
+    */
+    @ApiMember(Description="Optional. How long the link works, in seconds (default 15 minutes).")
+    open var expirationSeconds:Int? = null
+    companion object { private val responseType = RequestFileUploadLinkResponse::class.java }
+    override fun getResponseType(): Any? = RequestFileUploadLink.responseType
 }
 
 /**
@@ -12703,6 +12799,9 @@ open class CreateAccountResponse : IdResponse()
 {
     @DataMember
     open var token:String? = null
+
+    @DataMember
+    open var auth:AuthenticateResponse? = null
 }
 
 open class AccountTrustedDevicesResponse : ResponseBase()
@@ -14182,6 +14281,23 @@ open class GetFolderFilesResponse : ResponseBase()
     open var list:PaginatedResponse<FileResourceRefDto>? = null
     open var folders:IList<String>? = null
     open var publicFolders:IList<PublicFolderDto>? = null
+}
+
+open class ImportFileFromLinkResponse : ResponseBase()
+{
+    open var path:String? = null
+    open var fileName:String? = null
+    open var sizeBytes:Long? = null
+    open var contentType:String? = null
+    open var verified:Boolean? = null
+}
+
+open class RequestFileUploadLinkResponse : ResponseBase()
+{
+    open var uploadUrl:String? = null
+    open var method:String? = null
+    open var contentType:String? = null
+    open var next:String? = null
 }
 
 open class GetCollectionImportResponse : ResponseBase()
@@ -25511,6 +25627,9 @@ open class MembershipEmailPreferencesDto
 
     @DataMember
     open var deactivationViaEmail:MembershipEmailActionSettingsDto? = null
+
+    @DataMember
+    open var passwordChangedViaEmail:MembershipEmailActionSettingsDto? = null
 }
 
 @DataContract
