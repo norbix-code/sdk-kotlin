@@ -29,3 +29,14 @@
 | `getPasskeySettings` | `GET` | `/{version}/membership/passkey/settings` | `project` |
 | `savePasskeySettings` | `POST` | `/{version}/membership/passkey/settings` | `project` |
 | `getUserAiPlan` | `GET` | `/{version}/membership/users/{userId}/ai-plan` | `project` |
+
+## The redirect URI of a social sign-in integration
+
+`getMembershipIntegration` answers `item.callbackUrl` for a social provider:
+the exact redirect URI to register at the provider (Google "Authorized redirect
+URIs", Apple "Return URLs"),
+`https://pr-<32 hex>.api.norbix.ai/v3/membership/auth/social/<provider>/callback/pr_…/<ENV>`
+— on the project's own API host, one per environment that signs users in. It is
+filled on read, never stored, and `null` for a provider with no sign-in or an
+install with no public address. The app side is in
+[API · Membership](../api/membership.md#social-sign-in-and-link-identity).

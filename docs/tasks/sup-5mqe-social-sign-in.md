@@ -16,7 +16,7 @@ running the flow on a device or emulator; publishing to Maven Central (manual, m
 1. [done] fix(membership): the social start link is built on the project host (`Transport.navigationUrl` → `requestBaseUrl()`), not the shared host; optional `env` per link; `ProjectHostTest` expectations moved to the project host
 2. [done] feat(membership): native pair `beginNativeSocialSignIn(provider, mode, env)` → `NativeSocialSignInStart(url, codeVerifier, provider, env)`; `completeNativeSocialSignIn(callback, codeVerifier, env)` → `SocialSignInResult` (`SignedIn` / `LinkCode` / `Failed`); `SocialSignInReturn.parse(callback)` — reuses `Pkce` and `exchangeSocialSignInCode`; unit tests
 3. [done] chore(types): `PublicSocialSignInDto.startUrl` / `callbackUrl` (Api + Hub references) and `MembershipIntegrationDto.callbackUrl` (Hub reference), added by hand in the generator's style — see Findings
-4. [todo] docs(readme): Android (Custom Tabs, intent filter / App Link, `mode=android`, PKCE, redirect URI per env, errors), not supported (native id token), JVM server web flow, host rule; "not run on a device"
+4. [done] docs(readme): Android (Custom Tabs, intent filter / App Link, `mode=android`, PKCE, redirect URI per env, errors), not supported (native id token), JVM server web flow, host rule; "not run on a device"
 5. [todo] build + tests green; ship with `nbx-ship`
 
 ## Changes
@@ -29,13 +29,15 @@ running the flow on a device or emulator; publishing to Maven Central (manual, m
 | src/main/kotlin/ai/norbix/sdk/core/SocialSignIn.kt | new: `NativeSocialSignInStart`, `SocialSignInReturn`, `SocialSignInResult` | 2 |
 | src/test/kotlin/ai/norbix/sdk/api/NativeSocialSignInTest.kt | new: begin / parse / complete tests | 2 |
 | references/api.dtos.kt · references/hub.dtos.kt | `startUrl`, `callbackUrl` on `PublicSocialSignInDto`; `callbackUrl` on `MembershipIntegrationDto` (hub) | 3 |
-| docs/api/membership.md · README.md | native pair, Android, JVM server, host rule, errors | 4 |
+| docs/api/membership.md · docs/hub/membership.md · README.md | native pair, Android, JVM server, host rule, errors; `callbackUrl` on the integration | 4 |
 | docs/tasks/sup-5mqe-social-sign-in.md | this file | 1–5 |
 
 ## Findings
 - `references/*.dtos.kt` are made by `x kotlin` against a running Hub / Api. No host at gateway `dc515d1ba` or later was running for this task, so the three fields were added by hand in the generator's style. The next regeneration produces the same lines (the gateway members are `string?` with no `[Description]`) — left as is.
 - `Transport.sharedBaseUrl()` and `ProjectApiBaseUrl.shared` are no longer used by any SDK link; kept because they are public API — left open (remove at the next cleanup if nobody reads them).
 - The old docs example opened the start URL with `returnUrl` from a Custom Tab. An app scheme is refused as `returnUrl` (https on an allowed origin only), so native apps must use `mode` — fixed in the docs here.
+
+- `docs/api/_index.md` says `membership` has 34 methods; the table in `docs/api/membership.md` had 40 rows before this change (42 now) and `MembershipModule.kt` has more `fun`s — the count was already off; left open.
 
 ## Rejected / moved out
 - An Android helper (Custom Tabs launcher, `android.net.Uri` parsing) inside the SDK: the package is JVM-only, so the Custom Tabs code is a copy-ready snippet in the docs (spec §7).

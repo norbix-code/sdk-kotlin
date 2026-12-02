@@ -393,7 +393,7 @@ What does not change:
 - The `norbix-project-id` header is still sent, and `nb-region` too when a region is set.
 - `NorbixHub` stays on its address: `https://hub.norbix.ai` (or `https://<region>.hub.norbix.ai`), or the one you give.
 - A project id that is not a Norbix id (`p1`, `proj_123`) keeps the shared address (a template without its label); `projectHostLabel` returns `null` and nothing throws.
-- The social sign-in link (`api.membership.socialSignInUrl`) stays on the shared address (`https://api.example.com` for a template), because the sign-in callback comes back there.
+- The social sign-in link (`api.membership.socialSignInUrl`, `beginNativeSocialSignIn`) is on the project host too, like the calls: the sign-in callback comes back there, and the shared host refuses a project processed in another region (`CM-ERRORS-PROJECTS-040`).
 
 **Firewalls:** if you allow outgoing traffic by host name, allow `*.api.norbix.ai`, not only `api.norbix.ai`.
 
@@ -587,10 +587,24 @@ and `hub.ai` (`getEmbeddingIntegrations`,
 
 ## Social sign-in and link identity
 
-Google, Apple, Microsoft, GitHub, Facebook, X and Okta for project users:
-`api.membership.socialSignInUrl` (the start URL, opened in a Custom Tab),
-`exchangeSocialSignInCode`, `startLinkIdentity` and `linkIdentity`. See
-[docs/api/membership.md](docs/api/membership.md#social-sign-in-and-link-identity).
+Google, Apple, Microsoft, GitHub, Facebook, X and Okta for project users.
+The start link is built on the project's own host (`https://pr-<32 hex>.api.norbix.ai`),
+the same host the API calls use.
+
+- **Android / native apps:** `api.membership.beginNativeSocialSignIn(provider, mode = "android")`
+  gives the start URL (with `mode` and a PKCE `codeChallenge`) and the `codeVerifier`;
+  open the URL in a Custom Tab (`androidx.browser`, never a WebView); the integration's
+  `android` mode has your app's scheme (or an App Link) as its Callback URL; catch it with
+  an intent filter and call `completeNativeSocialSignIn(callback, start)` →
+  `SignedIn` / `LinkCode` / `Failed`. Register the gateway's redirect URI
+  (`…/v3/membership/auth/social/<provider>/callback/pr_…/<ENV>`, per environment) at the provider.
+  Native id-token sign-in (Credential Manager / Google Sign-In SDK) is not supported.
+  Not run on a device yet: written from the gateway contract and checked with unit tests only.
+- **JVM server (web):** `socialSignInUrl(provider, returnUrl = …, codeChallenge = …)`, then
+  `completeNativeSocialSignIn` (or `exchangeSocialSignInCode`) on the return page.
+- Links: `startLinkIdentity` and `linkIdentity`.
+
+Full guide (setup, snippets, errors): [docs/api/membership.md](docs/api/membership.md#social-sign-in-and-link-identity).
 
 ## Project settings, public config, MCP endpoint and AI service users
 
