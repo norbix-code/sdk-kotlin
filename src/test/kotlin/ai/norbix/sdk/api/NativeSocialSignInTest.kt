@@ -63,6 +63,7 @@ class NativeSocialSignInTest {
 
     private val germany = "pr_3vlTD52e9VK8lXzdv0SmWG"
     private val germanyHost = "https://pr-184336d00e2141c3be5138e8dcf52e81.api.norbix.ai"
+    private val app = "com.example.app://auth/callback"
 
     private fun queryOf(url: String): Map<String, String> = URI(url).rawQuery.split("&").associate {
         val (k, v) = it.split("=", limit = 2)
@@ -72,15 +73,16 @@ class NativeSocialSignInTest {
     // ── begin ───────────────────────────────────────────────────────────────
 
     @Test
-    fun beginBuildsTheStartOnTheProjectHostWithModeAndChallenge() {
+    fun beginBuildsTheStartOnTheProjectHostWithReturnUrlAndChallenge() {
         val api = NorbixApi(projectId = germany, region = "nb-eu-germany")
-        val start = api.membership.beginNativeSocialSignIn("google", mode = "android")
+        val start = api.membership.beginNativeSocialSignIn("google", returnUrl = app)
 
         assertTrue(start.url.startsWith("$germanyHost/v3/membership/auth/social/google?"), start.url)
         val q = queryOf(start.url)
-        assertEquals(setOf("projectId", "mode", "codeChallenge"), q.keys)
+        assertEquals(setOf("projectId", "returnUrl", "codeChallenge"), q.keys)
         assertEquals(germany, q["projectId"])
-        assertEquals("android", q["mode"])
+        assertEquals(app, q["returnUrl"])
+        assertFalse(start.url.contains("mode="), "OAuth modes are gone")
         assertEquals(Pkce.challengeOf(start.codeVerifier), q["codeChallenge"])
         assertEquals(43, start.codeVerifier.length)
         assertEquals("google", start.provider)
@@ -92,27 +94,27 @@ class NativeSocialSignInTest {
     @Test
     fun beginPutsANonProdEnvInTheQueryAndKeepsItForTheExchange() {
         val api = NorbixApi(projectId = germany)
-        val start = api.membership.beginNativeSocialSignIn("apple", mode = "android", env = "TEST")
+        val start = api.membership.beginNativeSocialSignIn("apple", returnUrl = app, env = "TEST")
         assertEquals("TEST", queryOf(start.url)["env"])
         assertEquals("TEST", start.env)
 
         val prod = NorbixApi(projectId = germany, env = "TEST").membership
-            .beginNativeSocialSignIn("apple", mode = "android", env = "PROD")
+            .beginNativeSocialSignIn("apple", returnUrl = app, env = "PROD")
         assertNull(queryOf(prod.url)["env"], "PROD is the default and is left out")
     }
 
     @Test
     fun beginMakesAFreshVerifierEachTime() {
         val m = NorbixApi(projectId = germany).membership
-        val a = m.beginNativeSocialSignIn("google", "android")
-        val b = m.beginNativeSocialSignIn("google", "android")
+        val a = m.beginNativeSocialSignIn("google", app)
+        val b = m.beginNativeSocialSignIn("google", app)
         kotlin.test.assertNotEquals(a.codeVerifier, b.codeVerifier)
     }
 
     @Test
-    fun beginRefusesABlankProviderOrMode() {
+    fun beginRefusesABlankProviderOrReturnUrl() {
         val m = NorbixApi(projectId = germany).membership
-        assertFailsWith<IllegalArgumentException> { m.beginNativeSocialSignIn("", "android") }
+        assertFailsWith<IllegalArgumentException> { m.beginNativeSocialSignIn("", app) }
         assertFailsWith<IllegalArgumentException> { m.beginNativeSocialSignIn("google", " ") }
     }
 
@@ -175,7 +177,7 @@ class NativeSocialSignInTest {
     fun completeWithTheStartSendsItsEnvAndFallsBackToItsProvider() {
         withServer(answer = """{"bearerToken":"t"}""") { base, rec ->
             val m = NorbixApi(projectId = "pr_1", baseUrl = base).membership
-            val start = m.beginNativeSocialSignIn("microsoft", "android", env = "TEST")
+            val start = m.beginNativeSocialSignIn("microsoft", app, env = "TEST")
             val result = m.completeNativeSocialSignIn("myapp://cb?code=c", start)
             assertEquals("/v3/membership/auth/social/microsoft/exchange", rec.path)
             assertEquals("TEST", rec.env)
@@ -248,9 +250,9 @@ class NativeSocialSignInTest {
         )
         cases.forEach { (base, project, env) ->
             val client = NorbixApi(projectId = project, baseUrl = base).membership
-                .socialSignInUrl("google", mode = "android app", codeChallenge = "ch", env = env)
+                .socialSignInUrl("google", returnUrl = app, codeChallenge = "ch", env = env)
             val pure = NativeSocialSignIn.startUrl(
-                project, "google", mode = "android app", codeChallenge = "ch", env = env, baseUrl = base,
+                project, "google", returnUrl = app, codeChallenge = "ch", env = env, baseUrl = base,
             )
             assertEquals(client, pure, base)
         }
@@ -258,13 +260,14 @@ class NativeSocialSignInTest {
 
     @Test
     fun theClientFreeBeginIsOnTheProjectHost() {
-        val start = NativeSocialSignIn.begin(projectId = germany, provider = "apple", mode = "android", env = "TEST")
+        val start = NativeSocialSignIn.begin(projectId = germany, provider = "apple", returnUrl = app, env = "TEST")
         assertTrue(start.url.startsWith("$germanyHost/v3/membership/auth/social/apple?"), start.url)
         val q = queryOf(start.url)
         assertEquals("TEST", q["env"])
-        assertEquals("android", q["mode"])
+        assertEquals(app, q["returnUrl"])
         assertEquals(Pkce.challengeOf(start.codeVerifier), q["codeChallenge"])
-        assertFailsWith<IllegalArgumentException> { NativeSocialSignIn.begin(germany, "a/b", "android") }
+        assertFailsWith<IllegalArgumentException> { NativeSocialSignIn.begin(germany, "a/b", app) }
+        assertFailsWith<IllegalArgumentException> { NativeSocialSignIn.begin(germany, "apple", "") }
     }
 
     @Test

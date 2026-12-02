@@ -61,15 +61,13 @@ class MembershipSocialTest {
     }
 
     @Test
-    fun socialSignInUrlEncodesModeAndReturnUrl() {
+    fun socialSignInUrlEncodesTheReturnUrl() {
         val url = api().membership.socialSignInUrl(
             "github",
-            mode = "Admin portal & app",
             returnUrl = "https://app.example.com/oauth/callback?next=/a b&x=1",
         )
         assertEquals(
             "https://api.test/v3/membership/auth/social/github?projectId=pr_1" +
-                "&mode=Admin+portal+%26+app" +
                 "&returnUrl=https%3A%2F%2Fapp.example.com%2Foauth%2Fcallback%3Fnext%3D%2Fa+b%26x%3D1",
             url,
         )
@@ -77,7 +75,6 @@ class MembershipSocialTest {
             val (k, v) = it.split("=", limit = 2)
             k to URLDecoder.decode(v, StandardCharsets.UTF_8)
         }
-        assertEquals("Admin portal & app", query["mode"])
         assertEquals("https://app.example.com/oauth/callback?next=/a b&x=1", query["returnUrl"])
     }
 
@@ -128,20 +125,19 @@ class MembershipSocialTest {
     }
 
     @Test
-    fun startLinkIdentityPostsProviderModeAndReturnUrl() {
+    fun startLinkIdentityPostsProviderAndReturnUrl() {
         withServer("""{"authorizeUrl":"https://accounts.example/authorize"}""") { base, rec ->
             api(base = base).membership.startLinkIdentity(
                 mapOf(
                     "userId" to "usr_1",
                     "provider" to "google",
-                    "mode" to "app",
                     "returnUrl" to "https://app.example.com/settings",
                 ),
             )
             assertEquals("POST", rec.method)
             assertEquals("/v3/membership/auth/usr_1/link-identity/start", rec.path)
             assertEquals(
-                mapOf("provider" to "google", "mode" to "app", "returnUrl" to "https://app.example.com/settings"),
+                mapOf("provider" to "google", "returnUrl" to "https://app.example.com/settings"),
                 rec.body,
             )
             assertEquals("Bearer jwt-1", rec.auth)
@@ -180,9 +176,9 @@ class MembershipSocialTest {
     @Test
     fun socialSignInUrlCarriesTheCodeChallengeLast() {
         assertEquals(
-            "https://api.test/v3/membership/auth/social/google?projectId=pr_1&mode=app" +
+            "https://api.test/v3/membership/auth/social/google?projectId=pr_1" +
                 "&returnUrl=https%3A%2F%2Fapp.test%2Fcb&codeChallenge=$challenge",
-            api().membership.socialSignInUrl("google", "app", "https://app.test/cb", challenge),
+            api().membership.socialSignInUrl("google", "https://app.test/cb", challenge),
         )
     }
 
