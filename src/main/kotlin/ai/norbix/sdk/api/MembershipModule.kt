@@ -1,5 +1,6 @@
 package ai.norbix.sdk.api
 
+import ai.norbix.sdk.core.NativeSocialSignIn
 import ai.norbix.sdk.core.NativeSocialSignInStart
 import ai.norbix.sdk.core.Pkce
 import ai.norbix.sdk.core.Scope
@@ -326,7 +327,7 @@ class MembershipModule(private val transport: Transport) {
      * the environment to sign in to (default: the client's). Makes no call.
      */
     fun beginNativeSocialSignIn(provider: String, mode: String, env: String? = null): NativeSocialSignInStart {
-        require(provider.isNotBlank()) { "provider is required (google, apple, microsoft, github, facebook, x or okta)." }
+        NativeSocialSignIn.requireProvider(provider)
         require(mode.isNotBlank()) { "mode is required: the integration's OAuth mode whose Callback URL is the app's scheme." }
         val pkce = Pkce.create()
         val linkEnv = env?.ifBlank { null }
@@ -350,7 +351,9 @@ class MembershipModule(private val transport: Transport) {
      *
      * [provider]: used when the callback names none. [env]: the environment
      * the start was built for (sent as `norbix-env`; default: the client's).
-     * The client does not store the token: call `setBearerToken`. A refused
+     * The client does not store the token: call `setBearerToken`. A
+     * provider that is not a slug (letters, digits, `-`, `_`) is refused
+     * before the call (`IllegalArgumentException`). A refused
      * exchange throws [ai.norbix.sdk.core.NorbixError] (`CM-ERRORS-MEMBERSHIP-051`
      * code used or older than 2 minutes, `-058` PKCE verifier wrong or missing).
      */
@@ -366,6 +369,8 @@ class MembershipModule(private val transport: Transport) {
         val slug = back.provider ?: provider?.ifBlank { null }
         if (back.isLink) return SocialSignInResult.LinkCode(slug, code)
         require(slug != null) { "The callback names no provider; pass provider." }
+        // The callback is outside input and the slug goes into the path: letters, digits, - and _ only.
+        NativeSocialSignIn.requireProvider(slug)
         val answer = transport.send(
             path = "/{version}/membership/auth/social/{Provider}/exchange",
             method = "POST",

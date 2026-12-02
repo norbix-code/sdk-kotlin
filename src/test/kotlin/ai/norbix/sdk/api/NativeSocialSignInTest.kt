@@ -1,5 +1,7 @@
 package ai.norbix.sdk.api
 
+import ai.norbix.sdk.core.NativeSocialSignIn
+import ai.norbix.sdk.core.NativeSocialSignInStart
 import ai.norbix.sdk.core.NorbixError
 import ai.norbix.sdk.core.Pkce
 import ai.norbix.sdk.core.SocialSignInResult
@@ -220,6 +222,72 @@ class NativeSocialSignInTest {
                 m.completeNativeSocialSignIn("myapp://cb?code=c&provider=google", "v".repeat(43))
             }
             assertEquals(400, error.status)
+        }
+    }
+
+    @Test
+    fun completeRefusesAProviderThatIsNotASlugBeforeACall() {
+        withServer(answer = "{}") { base, rec ->
+            val m = NorbixApi(projectId = "pr_1", baseUrl = base).membership
+            assertFailsWith<IllegalArgumentException> {
+                m.completeNativeSocialSignIn("myapp://cb?code=c&provider=..%2Fadmin", "v".repeat(43))
+            }
+            assertEquals(0, rec.calls)
+        }
+    }
+
+    // ── no client (Android: NorbixApi needs java.net.http) ─────────────────
+
+    @Test
+    fun theClientFreeStartUrlIsTheSameStringTheClientBuilds() {
+        val cases = listOf(
+            Triple("https://api.norbix.ai", germany, null),
+            Triple("https://api.norbix.ai", germany, "TEST"),
+            Triple("https://{projectHostLabel}.api.customer.com", germany, null),
+            Triple("http://localhost:5002", "pr_1", "TEST"),
+        )
+        cases.forEach { (base, project, env) ->
+            val client = NorbixApi(projectId = project, baseUrl = base).membership
+                .socialSignInUrl("google", mode = "android app", codeChallenge = "ch", env = env)
+            val pure = NativeSocialSignIn.startUrl(
+                project, "google", mode = "android app", codeChallenge = "ch", env = env, baseUrl = base,
+            )
+            assertEquals(client, pure, base)
+        }
+    }
+
+    @Test
+    fun theClientFreeBeginIsOnTheProjectHost() {
+        val start = NativeSocialSignIn.begin(projectId = germany, provider = "apple", mode = "android", env = "TEST")
+        assertTrue(start.url.startsWith("$germanyHost/v3/membership/auth/social/apple?"), start.url)
+        val q = queryOf(start.url)
+        assertEquals("TEST", q["env"])
+        assertEquals("android", q["mode"])
+        assertEquals(Pkce.challengeOf(start.codeVerifier), q["codeChallenge"])
+        assertFailsWith<IllegalArgumentException> { NativeSocialSignIn.begin(germany, "a/b", "android") }
+    }
+
+    @Test
+    fun theClientFreeExchangeRequestMatchesWhatTheClientSends() {
+        val start = NativeSocialSignInStart(url = "x", codeVerifier = "v".repeat(43), provider = "google", env = "TEST")
+        val req = NativeSocialSignIn.exchangeRequest(
+            projectId = germany,
+            back = SocialSignInReturn.parse("com.example.app://auth/callback?code=one-time&provider=google"),
+            start = start,
+        )
+        assertEquals("$germanyHost/v3/membership/auth/social/google/exchange", req.url)
+        assertEquals(
+            mapOf("Content-Type" to "application/json", "norbix-project-id" to germany, "norbix-env" to "TEST"),
+            req.headers,
+        )
+        assertEquals("""{"code":"one-time","codeVerifier":"${"v".repeat(43)}"}""", req.jsonBody())
+        assertFalse(req.toString().contains("one-time"))
+
+        assertFailsWith<IllegalArgumentException> {
+            NativeSocialSignIn.exchangeRequest(germany, SocialSignInReturn(error = "access_denied"), start)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            NativeSocialSignIn.exchangeRequest(germany, SocialSignInReturn(code = "l", intent = "link"), start)
         }
     }
 }
