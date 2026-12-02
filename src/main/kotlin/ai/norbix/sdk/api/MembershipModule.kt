@@ -1,6 +1,10 @@
 package ai.norbix.sdk.api
 
+import ai.norbix.sdk.core.NativeSocialSignInStart
+import ai.norbix.sdk.core.Pkce
 import ai.norbix.sdk.core.Scope
+import ai.norbix.sdk.core.SocialSignInResult
+import ai.norbix.sdk.core.SocialSignInReturn
 import ai.norbix.sdk.core.Transport
 
 class MembershipModule(private val transport: Transport) {
@@ -277,30 +281,105 @@ class MembershipModule(private val transport: Transport) {
 
     /**
      * The URL that starts a project social sign-in:
-     * `GET {api}/{version}/membership/auth/social/{provider}?projectId=…[&env=…][&mode=…][&returnUrl=…][&codeChallenge=…]`.
+     * `GET {project host}/{version}/membership/auth/social/{provider}?projectId=…[&env=…][&mode=…][&returnUrl=…][&codeChallenge=…]`.
      *
-     * Not a call: open it in a Custom Tab (the system browser, not a WebView)
-     * and the gateway redirects to the provider. A navigation carries no
-     * headers, so the project id and a non-PROD env travel in the query.
-     * [provider]: google, apple, microsoft, github, facebook, x or okta.
+     * Not a call: send the browser there and the gateway redirects to the
+     * provider. It is built on the project's own host (`pr-<32 hex>.api.norbix.ai`,
+     * the host the API calls use) — the callback comes back there and the
+     * shared host refuses a project from another region. It equals
+     * `startUrl` in the public config (`auth.socialSignIn[]`). A navigation
+     * carries no headers, so the project id and a non-PROD env travel in the
+     * query. [provider]: google, apple, microsoft, github, facebook, x or okta.
      * [mode]: the integration's OAuth mode (default: the only one, else the
-     * first by name). [returnUrl]: the page to come back to — absolute https
-     * (http only on localhost), origin in the project's allowed origins. It
-     * gets `?code=…&provider=…` (or `?error=…`); trade the code with
+     * first by name). [returnUrl]: the web page to come back to — absolute
+     * https (http only on localhost), origin in the project's allowed origins;
+     * an app scheme is refused, so a native app uses [mode] (whose Callback
+     * URL is the app's scheme) instead — see [beginNativeSocialSignIn]. The
+     * page gets `?code=…&provider=…` (or `?error=…`); trade the code with
      * [exchangeSocialSignInCode] within 2 minutes. [codeChallenge]: PKCE S256
-     * from `Pkce.create()`; the exchange then needs `codeVerifier`.
+     * from `Pkce.create()`; the exchange then needs `codeVerifier`. [env]: this
+     * link's environment instead of the client's (the exchange must then send
+     * the same env).
      */
     fun socialSignInUrl(
         provider: String,
         mode: String? = null,
         returnUrl: String? = null,
         codeChallenge: String? = null,
+        env: String? = null,
     ): String =
         transport.navigationUrl(
             path = "/{version}/membership/auth/social/{provider}",
             pathParams = mapOf("provider" to provider),
             query = linkedMapOf("mode" to mode, "returnUrl" to returnUrl, "codeChallenge" to codeChallenge),
+            env = env,
         )
+
+    /**
+     * Native pair, first half (Android, desktop, any app that opens the
+     * system browser). Makes a PKCE pair and the start URL for [provider]
+     * with [mode] — the integration's OAuth mode whose Callback URL is the
+     * app's scheme (`com.example.app://auth/callback`) or an App Link — and
+     * the `codeChallenge`. Open [NativeSocialSignInStart.url] in a Custom Tab
+     * (never a WebView), keep the result in memory, and pass it to
+     * [completeNativeSocialSignIn] when the app's callback arrives. [env]:
+     * the environment to sign in to (default: the client's). Makes no call.
+     */
+    fun beginNativeSocialSignIn(provider: String, mode: String, env: String? = null): NativeSocialSignInStart {
+        require(provider.isNotBlank()) { "provider is required (google, apple, microsoft, github, facebook, x or okta)." }
+        require(mode.isNotBlank()) { "mode is required: the integration's OAuth mode whose Callback URL is the app's scheme." }
+        val pkce = Pkce.create()
+        val linkEnv = env?.ifBlank { null }
+        return NativeSocialSignInStart(
+            url = socialSignInUrl(provider, mode = mode, codeChallenge = pkce.codeChallenge, env = linkEnv),
+            codeVerifier = pkce.codeVerifier,
+            provider = provider,
+            env = linkEnv,
+        )
+    }
+
+    /**
+     * Native pair, second half: reads the app's [callback] (the whole URI or
+     * only its query) and
+     * - `?error=…` → [SocialSignInResult.Failed], no call;
+     * - `?intent=link&code=…` → [SocialSignInResult.LinkCode], no call
+     *   (finish with [linkIdentity] and the same verifier);
+     * - `?code=…&provider=…` → the exchange ([exchangeSocialSignInCode] with
+     *   [codeVerifier]) → [SocialSignInResult.SignedIn];
+     * - neither code nor error → `Failed("no_code")`, no call.
+     *
+     * [provider]: used when the callback names none. [env]: the environment
+     * the start was built for (sent as `norbix-env`; default: the client's).
+     * The client does not store the token: call `setBearerToken`. A refused
+     * exchange throws [ai.norbix.sdk.core.NorbixError] (`CM-ERRORS-MEMBERSHIP-051`
+     * code used or older than 2 minutes, `-058` PKCE verifier wrong or missing).
+     */
+    fun completeNativeSocialSignIn(
+        callback: String,
+        codeVerifier: String,
+        provider: String? = null,
+        env: String? = null,
+    ): SocialSignInResult {
+        val back = SocialSignInReturn.parse(callback)
+        back.error?.let { return SocialSignInResult.Failed(it) }
+        val code = back.code ?: return SocialSignInResult.Failed("no_code")
+        val slug = back.provider ?: provider?.ifBlank { null }
+        if (back.isLink) return SocialSignInResult.LinkCode(slug, code)
+        require(slug != null) { "The callback names no provider; pass provider." }
+        val answer = transport.send(
+            path = "/{version}/membership/auth/social/{Provider}/exchange",
+            method = "POST",
+            request = mapOf("provider" to slug, "code" to code, "codeVerifier" to codeVerifier),
+            scope = Scope.UNAUTHENTICATED,
+            env = env?.ifBlank { null },
+        )
+        val map = (answer as? Map<*, *>)?.entries?.associate { (k, v) -> k.toString() to v } ?: emptyMap()
+        return SocialSignInResult.SignedIn(slug, map)
+    }
+
+    /** [completeNativeSocialSignIn] with the verifier, provider and env of [start]. */
+    fun completeNativeSocialSignIn(callback: String, start: NativeSocialSignInStart): SocialSignInResult =
+        completeNativeSocialSignIn(callback, start.codeVerifier, start.provider, start.env)
 
     /**
      * `POST /{version}/membership/userauth/email-verification/confirm` — confirms
