@@ -4,15 +4,18 @@ import java.net.URLDecoder
 
 /*
  * Social sign-in for native apps (Android, desktop) and JVM servers — the
- * platform-free half. Opening the start URL in the system browser (a Custom
- * Tab on Android) and catching the app-scheme redirect are the app's job;
- * the docs carry copy-ready snippets (docs/api/membership.md).
+ * platform-free half. Two ways: the native way (the provider's own sign-in
+ * on the phone gives an ID token → `signInWithIdToken`) and the browser way
+ * (start URL in a Custom Tab with `returnUrl` = the app link → callback →
+ * exchange). The provider SDKs, opening the browser and catching the app
+ * link are the app's job; the docs carry copy-ready snippets
+ * (docs/api/membership.md).
  */
 
 /**
  * What [ai.norbix.sdk.api.MembershipModule.beginNativeSocialSignIn] gives:
- * the start [url] (on the project's own host, carrying `mode` and the PKCE
- * `codeChallenge`) and the [codeVerifier] to keep in memory until the app's
+ * the start [url] (on the project's own host, carrying `returnUrl` and the
+ * PKCE `codeChallenge`) and the [codeVerifier] to keep in memory until the app's
  * callback arrives. [provider] and [env] are what the start was built with;
  * pass the whole object to `completeNativeSocialSignIn` so the exchange goes
  * to the same environment.
@@ -29,8 +32,8 @@ data class NativeSocialSignInStart(
 }
 
 /**
- * The query the gateway puts on the app page (the mode's Callback URL or the
- * `returnUrl`): `?code=…&provider=…` after a sign-in, `&intent=link` after a
+ * The query the gateway puts on the app page (the `returnUrl`, or the
+ * environment's Admin Portal `/oauth/callback` when none was sent): `?code=…&provider=…` after a sign-in, `&intent=link` after a
  * link, or `?error=…`. Read with [parse].
  */
 data class SocialSignInReturn(
@@ -115,9 +118,10 @@ sealed class SocialSignInResult {
 }
 
 /**
- * The exchange as a plain request, for an app that sends it with its own
- * HTTP client (OkHttp, Ktor, `HttpURLConnection`): `POST` [url] with
- * [headers] and the JSON [body]. No credentials: the exchange is anonymous.
+ * The exchange (or the ID-token sign-in) as a plain request, for an app that
+ * sends it with its own HTTP client (OkHttp, Ktor, `HttpURLConnection`):
+ * `POST` [url] with [headers] and the JSON [body]. No credentials: both
+ * calls are anonymous.
  */
 data class SocialSignInExchangeRequest(
     val url: String,
@@ -138,7 +142,7 @@ data class SocialSignInExchangeRequest(
  * work, `SecureRandom`, SHA-256, Gson); nothing is sent.
  *
  * ```
- * val start = NativeSocialSignIn.begin(projectId = "pr_…", provider = "google", mode = "android")
+ * val start = NativeSocialSignIn.begin(projectId = "pr_…", provider = "google", returnUrl = "com.example.app://auth/callback")
  * // open start.url in a Custom Tab; on the app callback:
  * val back = SocialSignInReturn.parse(callbackUri)
  * val req = NativeSocialSignIn.exchangeRequest(projectId = "pr_…", back = back, start = start)
@@ -153,23 +157,24 @@ object NativeSocialSignIn {
 
     /**
      * The start URL (on the project host worked out from [baseUrl] and
-     * [projectId], as `NorbixApi` does) with `mode` and a fresh PKCE
-     * challenge, and the verifier to keep in memory.
+     * [projectId], as `NorbixApi` does) with [returnUrl] (the app link saved
+     * in Membership → app return addresses) and a fresh PKCE challenge, and
+     * the verifier to keep in memory.
      */
     fun begin(
         projectId: String,
         provider: String,
-        mode: String,
+        returnUrl: String,
         env: String? = null,
         baseUrl: String = DEFAULT_API_URL,
         version: String = "v3",
     ): NativeSocialSignInStart {
         requireProvider(provider)
-        require(mode.isNotBlank()) { "mode is required: the integration's OAuth mode whose Callback URL is the app's scheme." }
+        requireReturnUrl(returnUrl)
         val pkce = Pkce.create()
         val linkEnv = env?.ifBlank { null }
         return NativeSocialSignInStart(
-            url = startUrl(projectId, provider, mode = mode, codeChallenge = pkce.codeChallenge, env = linkEnv, baseUrl = baseUrl, version = version),
+            url = startUrl(projectId, provider, returnUrl = returnUrl, codeChallenge = pkce.codeChallenge, env = linkEnv, baseUrl = baseUrl, version = version),
             codeVerifier = pkce.codeVerifier,
             provider = provider,
             env = linkEnv,
@@ -178,12 +183,11 @@ object NativeSocialSignIn {
 
     /**
      * The start URL alone, the same string `api.membership.socialSignInUrl`
-     * builds: `{project host}/{version}/membership/auth/social/{provider}?projectId=…[&env=…][&mode=…][&returnUrl=…][&codeChallenge=…]`.
+     * builds: `{project host}/{version}/membership/auth/social/{provider}?projectId=…[&env=…][&returnUrl=…][&codeChallenge=…]`.
      */
     fun startUrl(
         projectId: String,
         provider: String,
-        mode: String? = null,
         returnUrl: String? = null,
         codeChallenge: String? = null,
         env: String? = null,
@@ -194,7 +198,6 @@ object NativeSocialSignIn {
         val query = linkedMapOf<String, String?>()
         query["projectId"] = projectId.ifBlank { null }
         env?.ifBlank { null }?.takeIf { it != "PROD" }?.let { query["env"] = it }
-        query["mode"] = mode
         query["returnUrl"] = returnUrl
         query["codeChallenge"] = codeChallenge
         val qs = query.filterValues { it != null }.entries.joinToString("&") { (k, v) -> "${enc(k)}=${enc(v!!)}" }
@@ -231,6 +234,66 @@ object NativeSocialSignIn {
         )
     }
 
+    /**
+     * The native sign-in as a plain request: `POST` on the project host's
+     * `/{version}/membership/auth/social/{provider}/id-token` with the
+     * `norbix-project-id` header, `norbix-env` for a non-PROD [env], and the
+     * body `{ idToken?, accessToken?, rawNonce?, givenName?, familyName? }`
+     * (only the values given). Same answer as the exchange. Nothing is sent.
+     */
+    fun idTokenRequest(
+        projectId: String,
+        provider: String,
+        idToken: String? = null,
+        accessToken: String? = null,
+        rawNonce: String? = null,
+        givenName: String? = null,
+        familyName: String? = null,
+        env: String? = null,
+        baseUrl: String = DEFAULT_API_URL,
+        version: String = "v3",
+    ): SocialSignInExchangeRequest {
+        val body = idTokenBody(provider, idToken, accessToken, rawNonce, givenName, familyName)
+        val root = projectApiBaseUrl(baseUrl, projectId).project.trimEnd('/')
+        val headers = linkedMapOf("Content-Type" to "application/json", "norbix-project-id" to projectId)
+        env?.ifBlank { null }?.takeIf { it != "PROD" }?.let { headers["norbix-env"] = it }
+        return SocialSignInExchangeRequest(
+            url = "$root/$version/membership/auth/social/$provider/id-token",
+            headers = headers,
+            body = body,
+        )
+    }
+
+    /**
+     * The id-token body with only the values given (blank = not given). An
+     * ID token or (Facebook on Android) an access token is required.
+     */
+    internal fun idTokenBody(
+        provider: String,
+        idToken: String?,
+        accessToken: String?,
+        rawNonce: String?,
+        givenName: String?,
+        familyName: String?,
+    ): LinkedHashMap<String, String> {
+        requireProvider(provider)
+        val body = linkedMapOf<String, String>()
+        idToken?.ifBlank { null }?.let { body["idToken"] = it }
+        accessToken?.ifBlank { null }?.let { body["accessToken"] = it }
+        require(body.isNotEmpty()) { "idToken is required (or accessToken for Facebook on Android)." }
+        rawNonce?.ifBlank { null }?.let { body["rawNonce"] = it }
+        givenName?.trim()?.ifEmpty { null }?.let { body["givenName"] = it }
+        familyName?.trim()?.ifEmpty { null }?.let { body["familyName"] = it }
+        return body
+    }
+
+    /** The browser way on a phone needs the app link to come back to. */
+    internal fun requireReturnUrl(returnUrl: String) {
+        require(returnUrl.isNotBlank()) {
+            "returnUrl is required: your app link, saved in Norbix Cloud under Membership → app return addresses (e.g. com.example.app://auth/callback)."
+        }
+    }
+
     /** A provider slug (google, apple, …): letters, digits, `-` and `_` only, so it is safe in a path. */
     internal fun requireProvider(provider: String) {
         require(providerSlug.matches(provider)) {
@@ -240,4 +303,34 @@ object NativeSocialSignIn {
 
     // The "UTF-8" overload: the Charset one needs Android API 33.
     private fun enc(value: String): String = java.net.URLEncoder.encode(value, "UTF-8")
+}
+
+/**
+ * A nonce for the native sign-in: [raw] is a fresh random string (32 bytes
+ * from `SecureRandom`, base64url, 43 characters) and [sha256] its SHA-256 as
+ * lower-case hex. Give the provider what it asks for — Apple and Facebook
+ * Limited Login take [sha256], Google Credential Manager / Google Sign-In
+ * take [raw] — and always send [raw] to `signInWithIdToken(rawNonce = …)`.
+ * A token with a nonce works once.
+ */
+data class NorbixNonce(val raw: String, val sha256: String) {
+    override fun toString(): String = "NorbixNonce(raw=***, sha256=$sha256)"
+
+    companion object {
+        private val random = java.security.SecureRandom()
+
+        /** A fresh nonce. */
+        @JvmStatic
+        fun make(): NorbixNonce {
+            val bytes = ByteArray(32).also(random::nextBytes)
+            val raw = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+            return NorbixNonce(raw, sha256Hex(raw))
+        }
+
+        /** SHA-256 of [text] (UTF-8) as lower-case hex — what Apple's `request.nonce` expects. */
+        @JvmStatic
+        fun sha256Hex(text: String): String =
+            java.security.MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8))
+                .joinToString("") { "%02x".format(it) }
+    }
 }
