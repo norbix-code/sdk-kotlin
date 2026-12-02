@@ -45,7 +45,7 @@ running the flow on a device or emulator; publishing to Maven Central (manual, m
 - An Android helper (Custom Tabs launcher, `android.net.Uri` parsing) inside the SDK: the package is JVM-only, so the Custom Tabs code is a copy-ready snippet in the docs (spec §7).
 
 ## Needs you
-- [ ] Decide whether the Kotlin SDK should run on Android (today `NorbixApi` cannot: `java.net.http`). Options: swap the transport for `HttpURLConnection` (no new dependency, works on JVM and Android) / an OkHttp transport behind an interface / keep it JVM-only and point Android apps at the client-free helpers (what the docs say now). Recommendation: `HttpURLConnection` behind the existing `Transport`, in its own pull request.
+- [x] (done 2026-12-02, owner: yes — OkHttp transport, see docs/tasks/android-transport.md) Decide whether the Kotlin SDK should run on Android (today `NorbixApi` cannot: `java.net.http`). Options: swap the transport for `HttpURLConnection` (no new dependency, works on JVM and Android) / an OkHttp transport behind an interface / keep it JVM-only and point Android apps at the client-free helpers (what the docs say now). Recommendation: `HttpURLConnection` behind the existing `Transport`, in its own pull request.
 - [ ] Run the Android flow once on a device or emulator (Custom Tab → app scheme → `completeNativeSocialSignIn`). It was NOT run on a device here; only JVM unit tests ran.
 - [ ] Publish the release tag to Maven Central when you next publish (Actions → Release → Run workflow, tick `publish`).
 
