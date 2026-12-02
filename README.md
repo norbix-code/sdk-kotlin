@@ -32,6 +32,31 @@ dependencies {
 
 Requires Java 17+; compiled for Kotlin 2.0+ consumers.
 
+### Android
+
+The whole SDK — `NorbixApi` and `NorbixHub` — runs on Android too.
+
+- **Minimum Android version: API 26 (Android 8.0).** The SDK uses `java.time` and
+  `java.util.Base64`, which Android has from API 26.
+- Use Android Gradle Plugin 8.0 or newer (the library is built for Java 17).
+- Your app needs the internet permission:
+  `<uses-permission android:name="android.permission.INTERNET" />`.
+- Every call is blocking. Call the SDK from a background thread, for example
+  `withContext(Dispatchers.IO) { api.database.find(…) }`. A call on the main thread fails with
+  `NORBIX_NETWORK_ERROR` and a message that says so.
+- HTTP goes through OkHttp 4.12 (the same engine Android itself uses), which the SDK brings
+  along. If your app already uses OkHttp, Gradle picks one version for both.
+- Not run on a device yet: checked on the JVM with tests against a local server, and the
+  build checks that the SDK calls no Java class or method that Android 8.0 lacks.
+
+```kotlin
+class NotesRepository(private val api: NorbixApi) {
+    suspend fun latest() = withContext(Dispatchers.IO) {
+        api.database.find(mapOf("collectionName" to "notes", "take" to 20))
+    }
+}
+```
+
 ## Quickstart — API
 
 ```kotlin
@@ -591,14 +616,16 @@ Google, Apple, Microsoft, GitHub, Facebook, X and Okta for project users.
 The start link is built on the project's own host (`https://pr-<32 hex>.api.norbix.ai`),
 the same host the API calls use.
 
-- **Android:** `NorbixApi` does not run on Android (its transport is `java.net.http`, which
-  Android does not ship), so use the client-free pair in `ai.norbix.sdk.core`:
-  `NativeSocialSignIn.begin(projectId, provider, mode = "android")` gives the start URL (with
+- **Android:** the same pair as desktop apps, on the client:
+  `api.membership.beginNativeSocialSignIn(provider, mode = "android")` gives the start URL (with
   `mode` and a PKCE `codeChallenge`) and the `codeVerifier`; open the URL in a Custom Tab
   (`androidx.browser`, never a WebView); the integration's `android` mode has your app's scheme
   (or an App Link) as its Callback URL; catch it with an intent filter;
-  `SocialSignInReturn.parse(callback)` reads it and `NativeSocialSignIn.exchangeRequest(...)` gives
-  the exchange to send with your own HTTP client. Register the gateway's redirect URI
+  `api.membership.completeNativeSocialSignIn(callback, start)` finishes it (off the main thread).
+  Optional: if you would rather send the exchange with your own HTTP client, the client-free pair
+  in `ai.norbix.sdk.core` does the same without a `NorbixApi` —
+  `NativeSocialSignIn.begin(projectId, provider, mode = "android")`,
+  `SocialSignInReturn.parse(callback)` and `NativeSocialSignIn.exchangeRequest(...)`. Register the gateway's redirect URI
   (`…/v3/membership/auth/social/<provider>/callback/pr_…/<ENV>`, per environment) at the provider.
   Native id-token sign-in (Credential Manager / Google Sign-In SDK) is not supported.
   Not run on a device yet: written from the gateway contract and checked with unit tests only.
