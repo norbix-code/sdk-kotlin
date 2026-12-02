@@ -30,7 +30,7 @@ dependencies {
     signature("net.sf.androidscents.signature:android-api-level-26:8.0.0_r2@signature")
 
     testImplementation(kotlin("test"))
-    testImplementation("org.junit.jupiter:junit-jupiter:5.11.3")
+    testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
 }
 
 kotlin {
