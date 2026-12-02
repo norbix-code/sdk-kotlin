@@ -7951,6 +7951,8 @@ open class PublicSocialSignInDto
     open var provider:String? = null
     open var displayName:String? = null
     open var startPath:String? = null
+    open var startUrl:String? = null
+    open var callbackUrl:String? = null
 }
 
 open class PublicPasswordPolicyDto
