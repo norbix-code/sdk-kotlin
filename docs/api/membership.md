@@ -42,8 +42,9 @@
 | `resendEmailAddressVerification` | `POST` | `/{version}/membership/userauth/email-verification/resend` | `optional` |
 | `exchangeSocialSignInCode` | `POST` | `/{version}/membership/auth/social/{Provider}/exchange` | `unauthenticated` |
 | `socialSignInUrl` | — | builds `GET /{version}/membership/auth/social/{provider}?projectId=…` on the project host (a URL, not a call) | — |
-| `beginNativeSocialSignIn` | — | start URL (`mode` + PKCE `codeChallenge`) and its `codeVerifier`; no call | — |
-| `NativeSocialSignIn.begin` / `.exchangeRequest` (core, no client — optional) | — | the same start URL and the exchange as a plain request; nothing sent | — |
+| `beginNativeSocialSignIn` | — | start URL (`returnUrl` = your app link + PKCE `codeChallenge`) and its `codeVerifier`; no call | — |
+| `signInWithIdToken` | `POST` | `/{version}/membership/auth/social/{Provider}/id-token` (native: a provider ID token or Facebook access token) | `unauthenticated` |
+| `NativeSocialSignIn.begin` / `.exchangeRequest` / `.idTokenRequest` (core, no client — optional) | — | the same start URL, the exchange and the id-token sign-in as plain requests; nothing sent | — |
 | `completeNativeSocialSignIn` | `POST` | reads the app callback, then `/{version}/membership/auth/social/{Provider}/exchange` (none for an error or a link code) | `unauthenticated` |
 
 ## Social sign-in and link identity
@@ -54,72 +55,184 @@ Okta. The project's enabled providers are in the public config
 `displayName`, `startPath`, `startUrl` — the absolute start link on the
 project host — and `callbackUrl`, the redirect URI to register at the provider).
 
-### The flow
+There are two ways:
+
+- **Native (phones)** — the provider's own sign-in on the phone gives the app
+  an ID token (or, for Facebook on Android, an access token). The app sends it
+  to `api.membership.signInWithIdToken(…)`. No browser.
+- **Browser** — the app opens the start link in the system browser; the user
+  comes back to the app link you give as `returnUrl`; the app trades the
+  one-time code for a token.
+
+Both end with the same answer: `bearerToken`, `userId`, `displayName`,
+`expiresAt`, `meta.credentialVersion`. The client does not store the token by
+itself; call `api.setBearerToken(…)`.
+
+### The browser flow, step by step
 
 1. **Start** — a browser navigation (not a call) to
-   `https://pr-<32 hex>.api.norbix.ai/v3/membership/auth/social/<provider>?projectId=pr_…[&env=TEST][&mode=…][&returnUrl=…][&codeChallenge=…]`.
+   `https://pr-<32 hex>.api.norbix.ai/v3/membership/auth/social/<provider>?projectId=pr_…[&env=TEST][&returnUrl=…][&codeChallenge=…]`.
    The gateway redirects to the provider.
-2. The provider sends the browser back to the gateway's **callback** on the
-   same project host.
-3. The gateway redirects to the **app page**: `?code=<one-time>&provider=<p>`
-   (`&intent=link` after a link), or `?error=<value>`. The app page is
-   `returnUrl` when given and allowed, else the mode's **Callback URL** (on
-   failure: the mode's Failure redirect URL, else its Callback URL).
+2. The provider sends the browser back to the integration's **callback**
+   (`callbackUrl`: the environment's Admin Portal address when one is saved,
+   else the project host). It forwards to the gateway on the project host.
+3. The gateway redirects to the **app page** — `returnUrl` — with
+   `?code=<one-time>&provider=<p>` (`&intent=link` after a link), or
+   `?error=<value>`. `returnUrl` is an `https` page on one of the project's
+   allowed origins (http only on localhost), or exactly one of the project's
+   **app return addresses** (Norbix Cloud → Membership → App return
+   addresses, e.g. `com.example.app://auth/callback`). With no `returnUrl` the
+   user lands on the environment's Admin Portal `/oauth/callback`.
 4. **Exchange** — `POST /v3/membership/auth/social/<provider>/exchange` with
-   `{ code, codeVerifier? }` → `bearerToken`, `userId`, `displayName`,
-   `expiresAt`, `meta.credentialVersion`. The code lasts 2 minutes and works
-   once.
+   `{ code, codeVerifier? }`. The code lasts 2 minutes and works once.
 
 **The host.** `socialSignInUrl` (and `beginNativeSocialSignIn`) build the start
 link on the project's own API host — the same host the API calls use
 (`https://pr-<32 hex>.api.norbix.ai`, a filled `{projectHostLabel}` template, or
-your `baseUrl` as given). It equals `startUrl` from the public config. Before
-this version the link was on the shared host (`api.norbix.ai` /
-`nb-<region>.api.norbix.ai`); the shared host refuses a project processed in
-another region (`400 CM-ERRORS-PROJECTS-040`), so update the SDK if a
-Frankfurt project's sign-in failed.
+your `baseUrl` as given). It equals `startUrl` from the public config. The
+shared host (`api.norbix.ai` / `nb-<region>.api.norbix.ai`) refuses a project
+processed in another region (`400 CM-ERRORS-PROJECTS-040`).
 
-### Android (native app)
+OAuth modes are gone: there is no `mode` parameter any more. Where the user
+lands is the `returnUrl`; the role a new user gets comes from the Membership
+onboarding settings, like a password sign-up.
 
-A native app needs the system browser and an app callback. A plain link is not
-enough. `NorbixApi` runs on Android (API 26 and up; see the README's Android
-section), so an Android app uses the same pair as a desktop app:
-`api.membership.beginNativeSocialSignIn` and
-`api.membership.completeNativeSocialSignIn`. The Custom Tabs code below is
-yours to copy.
+### Android
 
-Optional: if you would rather send the exchange call with your own HTTP client
-(or have no `NorbixApi` at that point), the client-free pair in
-`ai.norbix.sdk.core` (`NativeSocialSignIn`, `SocialSignInReturn`) builds the
-same start URL and the exchange as a plain request — pure code, nothing sent.
-See "Without a client" below.
+`NorbixApi` runs on Android (API 26 and up, HTTP through OkHttp; see the
+README's Android section), so an Android app calls the API client directly.
+Every call is a network call: run it off the main thread
+(`withContext(Dispatchers.IO) { … }`).
 
-> Not run on a device: the Android flow below was written from the gateway's
-> contract and checked with JVM unit tests only. It has not been run on a
-> device or emulator.
+> Not run on a device: the Android snippets below were written from the
+> gateway's contract and the providers' documentation, and checked with JVM
+> unit tests only. They have not been run on a device or emulator.
 
-**1. Set up the integration (Norbix Cloud → Membership → the provider).**
-Add an OAuth mode for the app — for example `android` — whose **Callback URL**
-is your app's scheme URL (`com.example.app://auth/callback`) or an App Link
-(`https://app.example.com/auth/callback`). The gateway accepts any absolute
-URI there. Do not use `returnUrl` from an app: it must be `https` on an origin
-in the project's allowed origins, so an app scheme is refused
-(`error=return_url_not_allowed`).
+#### Native first: Google with Credential Manager
 
-**2. Register the redirect URI at the provider** (Google: "Authorized redirect
-URIs"; Apple: the Services ID's "Return URLs", plus the project host under
-"Domains and Subdomains"). One per environment that signs users in:
+**1. Google Cloud.** In the Google Cloud project of the integration you need
+two OAuth clients:
 
+- the **Web application** client — its client id and secret are the ones saved
+  on the Norbix Google integration. Credential Manager asks for an ID token
+  *for this client* (`serverClientId`).
+- an **Android** client (your package name + the SHA-1 of your signing key).
+  Google refuses the sign-in on the phone when it does not exist. Put its
+  client id in the integration's **native client ids**
+  (`nativeClientIds`, Norbix Cloud → Membership → Google → Android client id).
+
+**2. Dependencies** (app `build.gradle.kts`):
+
+```kotlin
+implementation("androidx.credentials:credentials:1.3.0")
+implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
 ```
-https://pr-<32 hex>.api.norbix.ai/v3/membership/auth/social/<provider>/callback/pr_…/<ENV>
+
+**3. Sign in.**
+
+```kotlin
+import ai.norbix.sdk.api.NorbixApi
+import ai.norbix.sdk.core.NorbixNonce
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+val api = NorbixApi(projectId = "pr_…") // env = "TEST" for the test environment
+const val WEB_CLIENT_ID = "1234-abc.apps.googleusercontent.com" // the integration's web client id
+
+suspend fun signInWithGoogle(activity: android.app.Activity) {
+    val nonce = NorbixNonce.make()                       // fresh for every sign-in
+    val option = GetGoogleIdOption.Builder()
+        .setServerClientId(WEB_CLIENT_ID)
+        .setFilterByAuthorizedAccounts(false)
+        .setNonce(nonce.raw)                             // Google takes the raw nonce
+        .build()
+    val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
+    val credential = CredentialManager.create(activity).getCredential(activity, request).credential
+    if (credential is CustomCredential && credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+        val google = GoogleIdTokenCredential.createFrom(credential.data)
+        val signedIn = withContext(Dispatchers.IO) {
+            api.membership.signInWithIdToken("google", idToken = google.idToken, rawNonce = nonce.raw)
+        }
+        api.setBearerToken(signedIn.bearerToken)         // also save it (EncryptedSharedPreferences)
+    }
+}
 ```
 
-Cloud shows it ready to copy on each integration. From code:
-`hub.membership.getMembershipIntegration(…)` → `item.callbackUrl`, or the
-public config `auth.socialSignIn[].callbackUrl`. An environment with no
-integration copy of its own uses the PROD copy, so the PROD OAuth client must
-register that environment's URI too. This is the gateway's URI, not your app's
-scheme: the provider never sees the app scheme.
+#### Native: Facebook Login for Android
+
+The Facebook Android SDK gives an **access token**, not an ID token, on
+Android. Send it as `accessToken`; Norbix checks it with Facebook and that it
+belongs to the app id saved on the integration.
+
+```kotlin
+import com.facebook.CallbackManager
+import com.facebook.FacebookCallback
+import com.facebook.FacebookException
+import com.facebook.login.LoginManager
+import com.facebook.login.LoginResult
+
+val callbackManager = CallbackManager.Factory.create()
+LoginManager.getInstance().registerCallback(callbackManager, object : FacebookCallback<LoginResult> {
+    override fun onSuccess(result: LoginResult) {
+        scope.launch {
+            val signedIn = withContext(Dispatchers.IO) {
+                api.membership.signInWithIdToken("facebook", accessToken = result.accessToken.token)
+            }
+            api.setBearerToken(signedIn.bearerToken)
+        }
+    }
+    override fun onCancel() {}
+    override fun onError(error: FacebookException) = showError(error.message)
+})
+LoginManager.getInstance().logInWithReadPermissions(activity, callbackManager, listOf("public_profile", "email"))
+```
+
+Microsoft (MSAL) and Okta: if your app already uses their SDK, send its ID
+token the same way (`signInWithIdToken("microsoft", idToken = …)`); its
+audience must be the integration's client id. Apple, GitHub and X on Android:
+use the browser way below.
+
+#### `signInWithIdToken` and `NorbixNonce`
+
+- `api.membership.signInWithIdToken(provider, idToken = null, accessToken = null, rawNonce = null, givenName = null, familyName = null, env = null)`
+  → `POST /v3/membership/auth/social/{provider}/id-token` →
+  `SocialSignInResult.SignedIn(provider, answer)` (`bearerToken`, `userId`,
+  `answer["displayName"]`, `answer["expiresAt"]`). Providers: `google`,
+  `apple`, `microsoft`, `facebook`, `okta`. Sends no credentials. `idToken`
+  or `accessToken` is required; blank values are left out.
+- `givenName` / `familyName`: Apple only — Apple gives the name to the app on
+  the first sign-in and never puts it in the token.
+- `NorbixNonce.make()` → `NorbixNonce(raw, sha256)`: `raw` is 43 random
+  characters, `sha256` its SHA-256 as lower-case hex. Give the provider what
+  it asks for (Google: `raw`; Apple and Facebook Limited Login: `sha256`) and
+  always send `raw` as `rawNonce`. A token with a nonce works once.
+- Without a client: `NativeSocialSignIn.idTokenRequest(projectId, provider, idToken = …, rawNonce = …, env = …)`
+  gives the same call as a plain request (`url`, `headers`, `jsonBody()`) to
+  send with your own HTTP client.
+
+#### The browser way: Custom Tabs and an app link
+
+For providers with no native SDK on Android (Apple, GitHub, X, Microsoft,
+Okta) or if you prefer one flow for all of them.
+
+**1. Save your app link** in Norbix Cloud → Membership → **App return
+addresses** — your app's scheme URL (`com.example.app://auth/callback`) or an
+App Link (`https://app.example.com/auth/callback`). An app scheme must match
+exactly. Then pass it as `returnUrl`.
+
+**2. Register the redirect URI at the provider** (Google: "Authorized
+redirect URIs"; Apple: the Services ID's "Return URLs"). Use the
+integration's `callbackUrl` — Cloud shows it ready to copy, and the public
+config has it in `auth.socialSignIn[].callbackUrl`. It is the environment's
+Admin Portal address (`https://<portal>/auth/social/<provider>/callback`) when
+one is saved, else the project host. It is not your app link: the provider
+never sees the app link.
 
 **3. Catch the callback.** Add `androidx.browser:browser` to the app and an
 intent filter for the scheme (or an App Link with `android:autoVerify="true"`):
@@ -148,11 +261,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 val api = NorbixApi(projectId = "pr_…") // env = "TEST" for the test environment
+const val APP_LINK = "com.example.app://auth/callback" // saved under Membership → App return addresses
 
 // Sign-in button: keep `start` in memory (a ViewModel), never in a URL or on disk in plain text.
 var start: NativeSocialSignInStart? = null
 fun signIn(context: android.content.Context) {
-    start = api.membership.beginNativeSocialSignIn(provider = "google", mode = "android") // builds a link, sends nothing
+    start = api.membership.beginNativeSocialSignIn(provider = "apple", returnUrl = APP_LINK) // builds a link, sends nothing
     CustomTabsIntent.Builder().build().launchUrl(context, android.net.Uri.parse(start!!.url))
 }
 
@@ -161,100 +275,52 @@ suspend fun onCallback(intent: android.content.Intent) {
     val begun = start ?: return                  // no start in memory: ignore the callback
     start = null
     val callback = intent.data?.toString() ?: return
-    // The exchange is a network call: never on the main thread.
     when (val result = withContext(Dispatchers.IO) { api.membership.completeNativeSocialSignIn(callback, begun) }) {
-        is SocialSignInResult.SignedIn -> {
-            api.setBearerToken(result.bearerToken)  // also save it (EncryptedSharedPreferences)
-        }
+        is SocialSignInResult.SignedIn -> api.setBearerToken(result.bearerToken)
         is SocialSignInResult.LinkCode -> { /* finish with api.membership.linkIdentity(…) as that user */ }
         is SocialSignInResult.Failed -> showError(result.error) // see "Errors" below
     }
 }
 ```
 
-- `api.membership.beginNativeSocialSignIn(provider, mode, env = null)` →
+- `api.membership.beginNativeSocialSignIn(provider, returnUrl, env = null)` →
   `NativeSocialSignInStart(url, codeVerifier, provider, env)`. The URL is on the
-  project's own host and carries `projectId`, a non-PROD `env`, `mode` and
+  project's own host and carries `projectId`, a non-PROD `env`, `returnUrl` and
   `codeChallenge`. Nothing is sent.
 - `api.membership.completeNativeSocialSignIn(callback, start)` reads the
   callback, makes the exchange and returns `SocialSignInResult.SignedIn(provider, answer)`,
   `LinkCode(provider, code)` for `intent=link` (no call), or `Failed(error)` for
   `?error=…` (no call) — `Failed("no_code")` when the callback has neither. A
-  refused exchange throws `NorbixError` (see "Errors"). The client does not
-  store the token by itself; call `setBearerToken`.
-
-#### Without a client (optional)
-
-The same flow with the client-free pair; you send the one exchange call with
-your own HTTP client:
-
-```kotlin
-import ai.norbix.sdk.core.NativeSocialSignIn
-import ai.norbix.sdk.core.NativeSocialSignInStart
-import ai.norbix.sdk.core.SocialSignInReturn
-import androidx.browser.customtabs.CustomTabsIntent
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-
-const val PROJECT_ID = "pr_…"
-
-// Sign-in button: keep `start` in memory (a ViewModel), never in a URL or on disk in plain text.
-var start: NativeSocialSignInStart? = null
-fun signIn(context: android.content.Context) {
-    start = NativeSocialSignIn.begin(PROJECT_ID, provider = "google", mode = "android") // env = "TEST" for the test environment
-    CustomTabsIntent.Builder().build().launchUrl(context, android.net.Uri.parse(start!!.url))
-}
-
-// AuthCallbackActivity.onCreate / onNewIntent. The exchange is a network call: run it off the main thread.
-fun onCallback(intent: android.content.Intent) {
-    val begun = start ?: return                  // no start in memory: ignore the callback
-    start = null
-    val back = SocialSignInReturn.parse(intent.data?.toString() ?: return)
-    when {
-        back.error != null -> showError(back.error)   // see "Errors" below
-        back.isLink -> { /* a link code: POST …/membership/auth/{userId}/link-identity { code, codeVerifier } */ }
-        back.code == null -> showError("no_code")
-        else -> {
-            val req = NativeSocialSignIn.exchangeRequest(PROJECT_ID, back, begun)
-            val http = Request.Builder().url(req.url)
-                .apply { req.headers.forEach { (k, v) -> header(k, v) } }
-                .post(req.jsonBody().toRequestBody("application/json".toMediaType()))
-                .build()
-            OkHttpClient().newCall(http).execute().use { res ->
-                // 200: {"bearerToken": "…", "userId": "…", "displayName": "…", "expiresAt": "…", "meta": {"credentialVersion": …}}
-                // 4xx: {"responseStatus": {"errorCode": "CM-ERRORS-MEMBERSHIP-051", …}}
-            }
-        }
-    }
-}
-```
-
-- `NativeSocialSignIn.begin(projectId, provider, mode, env = null, baseUrl = "https://api.norbix.ai")`
-  → `NativeSocialSignInStart(url, codeVerifier, provider, env)`. The URL is on
-  the project's own host and carries `projectId`, a non-PROD `env`, `mode` and
-  `codeChallenge`. Nothing is sent.
-- `SocialSignInReturn.parse(callback)` reads the whole callback URI or only its
-  query: `code`, `provider`, `intent` (`isLink`), `error`. A `#fragment` is
-  ignored; it needs no `android.net.Uri`.
-- `NativeSocialSignIn.exchangeRequest(projectId, back, start)` →
-  `SocialSignInExchangeRequest(url, headers, body)`: `POST` on the project host,
-  `norbix-project-id`, `norbix-env` for a non-PROD start, body
-  `{ code, codeVerifier }`, no credentials. Send it with any HTTP client.
-- On a JVM desktop app or a server the client pair above works the same way.
+  refused exchange throws `NorbixError` (see "Errors").
 - Always open the start in a Custom Tab (the system browser), never a
   `WebView`: Google refuses embedded web views, and the gateway's short
   `nb_social` cookie must stay in one browser (`error=state_mismatch` otherwise).
 
-**Not supported:** native Google sign-in with Credential Manager / the Google
-Sign-In SDK, or any flow that produces an **id_token** in the app. The gateway
-has no id-token exchange endpoint, so use the browser flow above.
+#### Without a client (optional)
+
+`ai.norbix.sdk.core` has the same steps as pure code (nothing is sent), for an
+app that sends the calls with its own HTTP client:
+`NativeSocialSignIn.begin(projectId, provider, returnUrl, env = null, baseUrl = "https://api.norbix.ai")`,
+`SocialSignInReturn.parse(callback)`,
+`NativeSocialSignIn.exchangeRequest(projectId, back, start)` and
+`NativeSocialSignIn.idTokenRequest(…)`. Each request is
+`SocialSignInExchangeRequest(url, headers, body)`: `POST` on the project host,
+`norbix-project-id`, `norbix-env` for a non-PROD environment, no credentials.
+
+```kotlin
+val req = NativeSocialSignIn.exchangeRequest(PROJECT_ID, SocialSignInReturn.parse(callback), begun)
+val http = okhttp3.Request.Builder().url(req.url)
+    .apply { req.headers.forEach { (k, v) -> header(k, v) } }
+    .post(req.jsonBody().toRequestBody("application/json".toMediaType()))
+    .build()
+// 200: {"bearerToken": "…", "userId": "…", "displayName": "…", "expiresAt": "…", "meta": {"credentialVersion": …}}
+// 4xx: {"responseStatus": {"errorCode": "CM-ERRORS-MEMBERSHIP-051", …}}
+```
 
 ### JVM server (web flow)
 
 A server-rendered web app uses the same start and exchange, with `returnUrl`
-(or the mode's Callback URL) pointing at a page on your server:
+pointing at a page on your server:
 
 ```kotlin
 // GET /login/google — keep the verifier in the server-side session, never in the URL.
@@ -299,7 +365,7 @@ val token = api.membership.exchangeSocialSignInCode(
 val linkPkce = Pkce.create()
 val link = api.membership.startLinkIdentity(
     mapOf(
-        "userId" to "usr_…", "provider" to "github", "mode" to "android",
+        "userId" to "usr_…", "provider" to "github", "returnUrl" to "com.example.app://auth/callback",
         "codeChallenge" to linkPkce.codeChallenge,
     ),
 ) as Map<*, *>
@@ -307,7 +373,7 @@ val link = api.membership.startLinkIdentity(
 api.membership.linkIdentity(mapOf("userId" to "usr_…", "code" to linkCode, "codeVerifier" to linkPkce.codeVerifier))
 ```
 
-- `socialSignInUrl(provider, mode, returnUrl, codeChallenge, env)` puts the
+- `socialSignInUrl(provider, returnUrl, codeChallenge, env)` puts the
   project id and a non-PROD env in the query, because a navigation sends no
   headers. The start and the provider callback have no call method.
 - `exchangeSocialSignInCode` sends no credentials, even when the client has a
@@ -332,8 +398,9 @@ lost — for example a WebView), `return_url_not_allowed`,
 `account_not_ready`, `no_users_database`, `sign_in_refused`, `no_code`.
 
 JSON errors at the start (shown in the browser, not to the app):
-`CM-ERRORS-MEMBERSHIP-050` (mode not found), `-052` (`returnUrl` refused and
-the mode has no failure page), 400 for a PKCE challenge that is not valid, and
+`CM-ERRORS-MEMBERSHIP-052` (no `returnUrl` and the environment has no Admin
+Portal, or `returnUrl` refused with no portal to send the error to), 400 for a
+PKCE challenge that is not valid, and
 `CM-ERRORS-PROJECTS-040` from an SDK older than this one (the start on the
 shared host for a project in another region).
 
@@ -341,6 +408,12 @@ From the exchange (`NorbixError` on the client, the `responseStatus.errorCode`
 of a 4xx otherwise): `CM-ERRORS-MEMBERSHIP-051` (code used, expired or
 unknown), `-058` (PKCE: `context.Reason` `verifier_missing`, `verifier_wrong`
 or `challenge_missing`; the code is used up — start again).
+
+From `signInWithIdToken` (`NorbixError`): `CM-ERRORS-MEMBERSHIP-063` (the
+token is not valid — `meta.Reason` says why: signature, issuer, audience,
+expiry, nonce, already used; or the provider has no ID token, such as GitHub
+and X), `-049` (the provider is not offered in this environment), `-054`
+(refused: `email_in_use`, `invite_only`, `user_blocked`, …).
 
 From the link calls (`startLinkIdentity` / `linkIdentity`): `-055` (409, the
 provider account belongs to another user), `-056` (403, not yourself), `-058`
