@@ -9,6 +9,8 @@ import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import java.io.IOException
+import java.io.InterruptedIOException
 import java.net.URI
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
@@ -96,7 +98,8 @@ const val SESSION_TOKEN_HEADER: String = "norbix-session-token"
  * Android, and `HttpURLConnection` on the JVM cannot send PATCH.
  *
  * Kept as the `java.net.http` transport behaved: redirects are not followed,
- * a failed connection is not retried, no cookies are stored, the connect
+ * only a GET is sent again (once, after a dropped keep-alive connection), no
+ * cookies are stored, the connect
  * timeout is [TransportConfig.timeoutMs] and the per-call timeout bounds every
  * wait for the server (see [send]).
  */
@@ -402,14 +405,26 @@ class Transport(
         read: (okhttp3.ResponseBody) -> T,
     ): Answer<T> {
         val okRequest = request.toOkHttp()
-        val waitMs = if (streaming) 0L else (timeoutMs ?: config.timeoutMs)
+        val callMs = timeoutMs ?: config.timeoutMs
         val callClient = client.newBuilder()
-            .readTimeout(waitMs, TimeUnit.MILLISECONDS)
-            .writeTimeout(timeoutMs ?: config.timeoutMs, TimeUnit.MILLISECONDS)
+            // A per-call limit shorter than the client's also bounds connecting.
+            .connectTimeout(minOf(client.connectTimeoutMillis.toLong(), callMs), TimeUnit.MILLISECONDS)
+            .readTimeout(if (streaming) 0L else callMs, TimeUnit.MILLISECONDS)
+            .writeTimeout(callMs, TimeUnit.MILLISECONDS)
             .build()
+        fun once(): Answer<T> = callClient.newCall(okRequest).execute().use { response: Response ->
+            Answer(response.code, response.headers, read(response.body!!))
+        }
         return try {
-            callClient.newCall(okRequest).execute().use { response: Response ->
-                Answer(response.code, response.headers, read(response.body!!))
+            try {
+                once()
+            } catch (ex: IOException) {
+                // A GET that failed on a connection the server had already
+                // closed (keep-alive) is sent once more on a new connection,
+                // as java.net.http did. Never a timeout, never another verb:
+                // a POST may have reached the server.
+                if (okRequest.method != "GET" || ex is InterruptedIOException) throw ex
+                once()
             }
         } catch (ex: Exception) {
             throw NorbixError(code = "NORBIX_NETWORK_ERROR", message = networkErrorMessage(ex))
@@ -535,8 +550,9 @@ class Transport(
         /**
          * One OkHttp client for the whole process, so every Transport shares
          * its connection pool; each Transport derives its own timeouts from it.
-         * Redirects are not followed and a failed connection is not retried,
-         * as with the `java.net.http` client before; no cookie jar.
+         * Redirects are not followed and OkHttp's own retry is off (it could
+         * send a POST twice); [execute] sends a GET once more itself. As with
+         * the `java.net.http` client before; no cookie jar.
          */
         val sharedClient: OkHttpClient by lazy {
             OkHttpClient.Builder()

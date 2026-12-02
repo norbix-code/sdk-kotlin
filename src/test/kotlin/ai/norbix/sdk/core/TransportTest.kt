@@ -254,6 +254,56 @@ class TransportTest {
         assertTrue(result is Map<*, *>)
     }
 
+    /**
+     * A server that keeps the connection open after its answer (keep-alive
+     * headers) and then closes it: the next call finds a dead pooled
+     * connection. A GET is sent again on a new one; a POST is not.
+     */
+    private fun withClosingServer(block: (String, () -> Int) -> Unit) {
+        val socket = ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1"))
+        val count = java.util.concurrent.atomic.AtomicInteger()
+        val thread = Thread {
+            while (!socket.isClosed) {
+                val conn = runCatching { socket.accept() }.getOrNull() ?: break
+                conn.use { c ->
+                    val input = c.getInputStream().bufferedReader()
+                    var length = 0
+                    while (true) {
+                        val line = input.readLine() ?: break
+                        if (line.isEmpty()) break
+                        if (line.startsWith("Content-Length:", ignoreCase = true)) length = line.substringAfter(':').trim().toInt()
+                    }
+                    repeat(length) { input.read() }
+                    count.incrementAndGet()
+                    val body = ok.toByteArray()
+                    c.getOutputStream().write(
+                        ("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: keep-alive\r\n" +
+                            "Content-Length: ${body.size}\r\n\r\n").toByteArray() + body,
+                    )
+                    c.getOutputStream().flush()
+                    Thread.sleep(50) // the client reads the answer and pools the connection
+                }
+            }
+        }.apply { isDaemon = true; start() }
+        try {
+            block("http://127.0.0.1:${socket.localPort}") { count.get() }
+        } finally {
+            socket.close()
+            thread.join(1_000)
+        }
+    }
+
+    @Test
+    fun aGetOnAConnectionTheServerClosedIsSentAgain() = withClosingServer { base, served ->
+        val t = transport(base)
+        t.send("/{version}/things", "GET")
+        Thread.sleep(200)
+        t.send("/{version}/things", "GET")
+        Thread.sleep(200)
+        assertTrue(t.send("/{version}/things", "GET") is Map<*, *>)
+        assertEquals(3, served())
+    }
+
     // ── raw, bytes, session token ───────────────────────────────────────────
 
     @Test
