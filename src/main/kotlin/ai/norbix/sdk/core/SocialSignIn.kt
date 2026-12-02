@@ -1,7 +1,6 @@
 package ai.norbix.sdk.core
 
 import java.net.URLDecoder
-import java.nio.charset.StandardCharsets
 
 /*
  * Social sign-in for native apps (Android, desktop) and JVM servers — the
@@ -77,7 +76,8 @@ data class SocialSignInReturn(
         }
 
         private fun decode(text: String): String =
-            runCatching { URLDecoder.decode(text, StandardCharsets.UTF_8) }.getOrDefault(text)
+            // The "UTF-8" overload: the Charset one needs Android API 33.
+            runCatching { URLDecoder.decode(text, "UTF-8") }.getOrDefault(text)
     }
 }
 
@@ -131,10 +131,11 @@ data class SocialSignInExchangeRequest(
 }
 
 /**
- * The native pair with no client at all — for Android, where `NorbixApi`
- * cannot be used: its transport is `java.net.http.HttpClient`, which the
- * Android runtime does not ship. Everything here is pure (string work,
- * `SecureRandom`, SHA-256, Gson); nothing is sent.
+ * The native pair with no client at all — optional. `NorbixApi` runs on
+ * Android too (`api.membership.beginNativeSocialSignIn` /
+ * `completeNativeSocialSignIn`); use this pair when the app sends the
+ * exchange call with its own HTTP client. Everything here is pure (string
+ * work, `SecureRandom`, SHA-256, Gson); nothing is sent.
  *
  * ```
  * val start = NativeSocialSignIn.begin(projectId = "pr_…", provider = "google", mode = "android")
@@ -237,5 +238,6 @@ object NativeSocialSignIn {
         }
     }
 
-    private fun enc(value: String): String = java.net.URLEncoder.encode(value, StandardCharsets.UTF_8)
+    // The "UTF-8" overload: the Charset one needs Android API 33.
+    private fun enc(value: String): String = java.net.URLEncoder.encode(value, "UTF-8")
 }
