@@ -10,7 +10,7 @@ Not in scope: regenerated DTOs (the Kotlin SDK sends maps), Maven Central publis
 2. [done] feat(sdk-kotlin:membership:social): `signInWithIdToken` → POST /v3/membership/auth/social/{provider}/id-token; `NativeSocialSignIn.idTokenRequest`; `NorbixNonce.make()` (raw + sha256 hex)
 3. [done] test(sdk-kotlin:membership:social): local test server tests for the id-token call, client-free request, nonce; mode tests changed to returnUrl
 4. [done] docs(sdk-kotlin:membership:social): Android native first (Credential Manager, Facebook), then Custom Tabs + returnUrl; README section
-5. [doing] release(sdk-kotlin): pull request with nbx-ship --no-merge — do not merge until the gateway is released
+5. [done] release(sdk-kotlin): pull request open, not merged (waits for the gateway release) — https://github.com/norbix-code/sdk-kotlin/pull/97
 
 ## Changes
 | file (absolute, branch) | what changed | step |
