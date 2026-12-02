@@ -99,8 +99,8 @@ onboarding settings, like a password sign-up.
 
 ### Android
 
-`NorbixApi` runs on Android (API 26 and up, HTTP through OkHttp; see the
-README's Android section), so an Android app calls the API client directly.
+`NorbixApi` runs on Android since v1.58.0 (API 26 and up, HTTP through OkHttp;
+see the README's Android section), so an Android app calls the API client directly.
 Every call is a network call: run it off the main thread
 (`withContext(Dispatchers.IO) { … }`).
 
