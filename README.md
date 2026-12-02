@@ -616,18 +616,24 @@ Google, Apple, Microsoft, GitHub, Facebook, X and Okta for project users.
 The start link is built on the project's own host (`https://pr-<32 hex>.api.norbix.ai`),
 the same host the API calls use.
 
-- **Android:** the same pair as desktop apps, on the client:
-  `api.membership.beginNativeSocialSignIn(provider, mode = "android")` gives the start URL (with
-  `mode` and a PKCE `codeChallenge`) and the `codeVerifier`; open the URL in a Custom Tab
-  (`androidx.browser`, never a WebView); the integration's `android` mode has your app's scheme
-  (or an App Link) as its Callback URL; catch it with an intent filter;
+- **Android, native first:** the API client runs on Android (v1.58.0, OkHttp), so the app calls it
+  directly. Google with Credential Manager (`GetGoogleIdOption`, `serverClientId` = the integration's
+  web client id, `setNonce(NorbixNonce.make().raw)`) gives an ID token →
+  `api.membership.signInWithIdToken("google", idToken = …, rawNonce = …)`. The Android OAuth client
+  must exist in Google Cloud and its id goes into the integration's native client ids
+  (`nativeClientIds`). Facebook Login for Android gives an access token →
+  `signInWithIdToken("facebook", accessToken = …)`. `NorbixNonce.make()` gives `raw` and its
+  `sha256` hex.
+- **Android, the browser way** (Apple, GitHub, X, …): save your app link
+  (`com.example.app://auth/callback` or an App Link) in Membership → App return addresses, then
+  `api.membership.beginNativeSocialSignIn(provider, returnUrl = APP_LINK)` gives the start URL (with
+  a PKCE `codeChallenge`) and the `codeVerifier`; open the URL in a Custom Tab (`androidx.browser`,
+  never a WebView); catch the app link with an intent filter;
   `api.membership.completeNativeSocialSignIn(callback, start)` finishes it (off the main thread).
-  Optional: if you would rather send the exchange with your own HTTP client, the client-free pair
-  in `ai.norbix.sdk.core` does the same without a `NorbixApi` —
-  `NativeSocialSignIn.begin(projectId, provider, mode = "android")`,
-  `SocialSignInReturn.parse(callback)` and `NativeSocialSignIn.exchangeRequest(...)`. Register the gateway's redirect URI
-  (`…/v3/membership/auth/social/<provider>/callback/pr_…/<ENV>`, per environment) at the provider.
-  Native id-token sign-in (Credential Manager / Google Sign-In SDK) is not supported.
+  Register the integration's `callbackUrl` at the provider. OAuth modes are gone (no `mode`).
+  Optional: the client-free helpers in `ai.norbix.sdk.core` (`NativeSocialSignIn.begin`,
+  `SocialSignInReturn.parse`, `.exchangeRequest`, `.idTokenRequest`) build the same calls for your
+  own HTTP client.
   Not run on a device yet: written from the gateway contract and checked with unit tests only.
 - **JVM desktop apps:** the same pair on the client: `api.membership.beginNativeSocialSignIn` and
   `completeNativeSocialSignIn(callback, start)` → `SignedIn` / `LinkCode` / `Failed`.
