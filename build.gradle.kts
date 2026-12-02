@@ -3,7 +3,7 @@ import com.vanniktech.maven.publish.KotlinJvm
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 
 plugins {
-    kotlin("jvm") version "2.2.21"
+    kotlin("jvm") version "2.4.21"
     id("com.vanniktech.maven.publish") version "0.37.0"
     // Proves the main code calls no JDK class or method that Android lacks:
     // every class is checked against the Android API 26 signature (`check`).
