@@ -43,6 +43,7 @@
 | `exchangeSocialSignInCode` | `POST` | `/{version}/membership/auth/social/{Provider}/exchange` | `unauthenticated` |
 | `socialSignInUrl` | — | builds `GET /{version}/membership/auth/social/{provider}?projectId=…` on the project host (a URL, not a call) | — |
 | `beginNativeSocialSignIn` | — | start URL (`mode` + PKCE `codeChallenge`) and its `codeVerifier`; no call | — |
+| `NativeSocialSignIn.begin` / `.exchangeRequest` (core, no client — Android) | — | the same start URL and the exchange as a plain request; nothing sent | — |
 | `completeNativeSocialSignIn` | `POST` | reads the app callback, then `/{version}/membership/auth/social/{Provider}/exchange` (none for an error or a link code) | `unauthenticated` |
 
 ## Social sign-in and link identity
@@ -81,8 +82,13 @@ Frankfurt project's sign-in failed.
 ### Android (native app)
 
 A native app needs the system browser and an app callback. A plain link is not
-enough. The SDK part has no Android dependency (the package is a plain JVM
-library); the Custom Tabs code below is yours to copy.
+enough. This package is a plain JVM library with no Android dependency, and
+`NorbixApi` itself does **not** run on Android: its transport is
+`java.net.http.HttpClient`, which the Android runtime does not ship. So an
+Android app uses the client-free pair in `ai.norbix.sdk.core`
+(`NativeSocialSignIn`, `SocialSignInReturn`) — pure code, nothing sent — and
+sends the one exchange call with its own HTTP client. The Custom Tabs code
+below is yours to copy.
 
 > Not run on a device: the Android flow below was written from the gateway's
 > contract and checked with JVM unit tests only. It has not been run on a
@@ -130,43 +136,65 @@ native app: another app that registered the same scheme cannot use an
 intercepted code without the verifier, which never leaves your process.
 
 ```kotlin
-import ai.norbix.sdk.api.NorbixApi
+import ai.norbix.sdk.core.NativeSocialSignIn
 import ai.norbix.sdk.core.NativeSocialSignInStart
-import ai.norbix.sdk.core.SocialSignInResult
+import ai.norbix.sdk.core.SocialSignInReturn
 import androidx.browser.customtabs.CustomTabsIntent
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 
-val api = NorbixApi(projectId = "pr_…")          // env = "TEST" for the test environment
+const val PROJECT_ID = "pr_…"
 
 // Sign-in button: keep `start` in memory (a ViewModel), never in a URL or on disk in plain text.
 var start: NativeSocialSignInStart? = null
 fun signIn(context: android.content.Context) {
-    start = api.membership.beginNativeSocialSignIn("google", mode = "android")
+    start = NativeSocialSignIn.begin(PROJECT_ID, provider = "google", mode = "android") // env = "TEST" for the test environment
     CustomTabsIntent.Builder().build().launchUrl(context, android.net.Uri.parse(start!!.url))
 }
 
-// AuthCallbackActivity.onCreate / onNewIntent — the exchange is a network call: run it off the main thread.
+// AuthCallbackActivity.onCreate / onNewIntent. The exchange is a network call: run it off the main thread.
 fun onCallback(intent: android.content.Intent) {
-    val callback = intent.data?.toString() ?: return
     val begun = start ?: return                  // no start in memory: ignore the callback
     start = null
-    when (val result = api.membership.completeNativeSocialSignIn(callback, begun)) {
-        is SocialSignInResult.SignedIn -> api.setBearerToken(result.bearerToken!!)
-        is SocialSignInResult.LinkCode -> { /* a link: linkIdentity(userId, code, codeVerifier) */ }
-        is SocialSignInResult.Failed -> showError(result.error)  // see "Errors" below
+    val back = SocialSignInReturn.parse(intent.data?.toString() ?: return)
+    when {
+        back.error != null -> showError(back.error)   // see "Errors" below
+        back.isLink -> { /* a link code: POST …/membership/auth/{userId}/link-identity { code, codeVerifier } */ }
+        back.code == null -> showError("no_code")
+        else -> {
+            val req = NativeSocialSignIn.exchangeRequest(PROJECT_ID, back, begun)
+            val http = Request.Builder().url(req.url)
+                .apply { req.headers.forEach { (k, v) -> header(k, v) } }
+                .post(req.jsonBody().toRequestBody("application/json".toMediaType()))
+                .build()
+            OkHttpClient().newCall(http).execute().use { res ->
+                // 200: {"bearerToken": "…", "userId": "…", "displayName": "…", "expiresAt": "…", "meta": {"credentialVersion": …}}
+                // 4xx: {"responseStatus": {"errorCode": "CM-ERRORS-MEMBERSHIP-051", …}}
+            }
+        }
     }
 }
 ```
 
-- `beginNativeSocialSignIn(provider, mode, env = null)` → `NativeSocialSignInStart(url, codeVerifier, provider, env)`.
-  The URL carries `projectId`, a non-PROD `env`, `mode` and `codeChallenge`. No call is made.
-- `completeNativeSocialSignIn(callback, start)` (or `(callback, codeVerifier, provider, env)`)
-  reads the whole callback URI or only its query and returns
-  `SocialSignInResult.SignedIn(provider, answer)` after the exchange (sent to
-  the same env as the start), `LinkCode(provider, code)` for `intent=link`
-  (no call), or `Failed(error)` for `?error=…` (no call), or `Failed("no_code")` when the
-  callback has neither.
-- `SocialSignInReturn.parse(callback)` is the reader on its own: `code`,
-  `provider`, `intent`, `error`.
+- `NativeSocialSignIn.begin(projectId, provider, mode, env = null, baseUrl = "https://api.norbix.ai")`
+  → `NativeSocialSignInStart(url, codeVerifier, provider, env)`. The URL is on
+  the project's own host and carries `projectId`, a non-PROD `env`, `mode` and
+  `codeChallenge`. Nothing is sent.
+- `SocialSignInReturn.parse(callback)` reads the whole callback URI or only its
+  query: `code`, `provider`, `intent` (`isLink`), `error`. A `#fragment` is
+  ignored; it needs no `android.net.Uri`.
+- `NativeSocialSignIn.exchangeRequest(projectId, back, start)` →
+  `SocialSignInExchangeRequest(url, headers, body)`: `POST` on the project host,
+  `norbix-project-id`, `norbix-env` for a non-PROD start, body
+  `{ code, codeVerifier }`, no credentials. Send it with any HTTP client.
+- On a JVM (desktop app, server) the same pair is on the client:
+  `api.membership.beginNativeSocialSignIn(provider, mode, env)` and
+  `api.membership.completeNativeSocialSignIn(callback, start)`, which also
+  makes the exchange and returns `SocialSignInResult.SignedIn(provider, answer)`,
+  `LinkCode(provider, code)` for `intent=link` (no call), or `Failed(error)` for
+  `?error=…` (no call) — `Failed("no_code")` when the callback has neither.
 - Always open the start in a Custom Tab (the system browser), never a
   `WebView`: Google refuses embedded web views, and the gateway's short
   `nb_social` cookie must stay in one browser (`error=state_mismatch` otherwise).
@@ -261,11 +289,14 @@ the mode has no failure page), 400 for a PKCE challenge that is not valid, and
 `CM-ERRORS-PROJECTS-040` from an SDK older than this one (the start on the
 shared host for a project in another region).
 
-Thrown by the exchange (`NorbixError`): `CM-ERRORS-MEMBERSHIP-051` (code used,
-expired or unknown), `-055` (409, the provider account belongs to another
-user), `-056` (403, not yourself), `-058` (PKCE: `context.Reason`
-`verifier_missing`, `verifier_wrong` or `challenge_missing`; the code is used
-up — start again), `-059` (the challenge is not a 43-character S256).
+From the exchange (`NorbixError` on the client, the `responseStatus.errorCode`
+of a 4xx otherwise): `CM-ERRORS-MEMBERSHIP-051` (code used, expired or
+unknown), `-058` (PKCE: `context.Reason` `verifier_missing`, `verifier_wrong`
+or `challenge_missing`; the code is used up — start again).
+
+From the link calls (`startLinkIdentity` / `linkIdentity`): `-055` (409, the
+provider account belongs to another user), `-056` (403, not yourself), `-058`
+as above, `-059` (the challenge is not a 43-character S256).
 
 ## Password change answers the credential version
 
