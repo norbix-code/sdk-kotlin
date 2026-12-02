@@ -387,13 +387,13 @@ What changes:
 
 - All `NorbixApi` calls — data, files, membership, login (`/auth`), payments, code, logs, AI, echo — go to the project host. The host is worked out from the current project id on every call, so host and header always name the same project.
 - With a region, the host is still the project host, with no region label (see [Regional base URLs](#regional-base-urls)).
+- The social sign-in link (`api.membership.socialSignInUrl`, `beginNativeSocialSignIn`) is on the project host too, like the calls: the sign-in callback comes back there, and the shared host refuses a project processed in another region (`CM-ERRORS-PROJECTS-040`).
 
 What does not change:
 
 - The `norbix-project-id` header is still sent, and `nb-region` too when a region is set.
 - `NorbixHub` stays on its address: `https://hub.norbix.ai` (or `https://<region>.hub.norbix.ai`), or the one you give.
 - A project id that is not a Norbix id (`p1`, `proj_123`) keeps the shared address (a template without its label); `projectHostLabel` returns `null` and nothing throws.
-- The social sign-in link (`api.membership.socialSignInUrl`, `beginNativeSocialSignIn`) is on the project host too, like the calls: the sign-in callback comes back there, and the shared host refuses a project processed in another region (`CM-ERRORS-PROJECTS-040`).
 
 **Firewalls:** if you allow outgoing traffic by host name, allow `*.api.norbix.ai`, not only `api.norbix.ai`.
 
@@ -591,15 +591,19 @@ Google, Apple, Microsoft, GitHub, Facebook, X and Okta for project users.
 The start link is built on the project's own host (`https://pr-<32 hex>.api.norbix.ai`),
 the same host the API calls use.
 
-- **Android / native apps:** `api.membership.beginNativeSocialSignIn(provider, mode = "android")`
-  gives the start URL (with `mode` and a PKCE `codeChallenge`) and the `codeVerifier`;
-  open the URL in a Custom Tab (`androidx.browser`, never a WebView); the integration's
-  `android` mode has your app's scheme (or an App Link) as its Callback URL; catch it with
-  an intent filter and call `completeNativeSocialSignIn(callback, start)` →
-  `SignedIn` / `LinkCode` / `Failed`. Register the gateway's redirect URI
+- **Android:** `NorbixApi` does not run on Android (its transport is `java.net.http`, which
+  Android does not ship), so use the client-free pair in `ai.norbix.sdk.core`:
+  `NativeSocialSignIn.begin(projectId, provider, mode = "android")` gives the start URL (with
+  `mode` and a PKCE `codeChallenge`) and the `codeVerifier`; open the URL in a Custom Tab
+  (`androidx.browser`, never a WebView); the integration's `android` mode has your app's scheme
+  (or an App Link) as its Callback URL; catch it with an intent filter;
+  `SocialSignInReturn.parse(callback)` reads it and `NativeSocialSignIn.exchangeRequest(...)` gives
+  the exchange to send with your own HTTP client. Register the gateway's redirect URI
   (`…/v3/membership/auth/social/<provider>/callback/pr_…/<ENV>`, per environment) at the provider.
   Native id-token sign-in (Credential Manager / Google Sign-In SDK) is not supported.
   Not run on a device yet: written from the gateway contract and checked with unit tests only.
+- **JVM desktop apps:** the same pair on the client: `api.membership.beginNativeSocialSignIn` and
+  `completeNativeSocialSignIn(callback, start)` → `SignedIn` / `LinkCode` / `Failed`.
 - **JVM server (web):** `socialSignInUrl(provider, returnUrl = …, codeChallenge = …)`, then
   `completeNativeSocialSignIn` (or `exchangeSocialSignInCode`) on the return page.
 - Links: `startLinkIdentity` and `linkIdentity`.
