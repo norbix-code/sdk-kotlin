@@ -15,7 +15,7 @@ running the flow on a device or emulator; publishing to Maven Central (manual, m
 ## Plan
 1. [done] fix(membership): the social start link is built on the project host (`Transport.navigationUrl` → `requestBaseUrl()`), not the shared host; optional `env` per link; `ProjectHostTest` expectations moved to the project host
 2. [done] feat(membership): native pair `beginNativeSocialSignIn(provider, mode, env)` → `NativeSocialSignInStart(url, codeVerifier, provider, env)`; `completeNativeSocialSignIn(callback, codeVerifier, env)` → `SocialSignInResult` (`SignedIn` / `LinkCode` / `Failed`); `SocialSignInReturn.parse(callback)` — reuses `Pkce` and `exchangeSocialSignInCode`; unit tests
-3. [todo] chore(types): `PublicSocialSignInDto.startUrl` / `callbackUrl` (Api + Hub references) and `MembershipIntegrationDto.callbackUrl` (Hub reference), added by hand in the generator's style — see Findings
+3. [done] chore(types): `PublicSocialSignInDto.startUrl` / `callbackUrl` (Api + Hub references) and `MembershipIntegrationDto.callbackUrl` (Hub reference), added by hand in the generator's style — see Findings
 4. [todo] docs(readme): Android (Custom Tabs, intent filter / App Link, `mode=android`, PKCE, redirect URI per env, errors), not supported (native id token), JVM server web flow, host rule; "not run on a device"
 5. [todo] build + tests green; ship with `nbx-ship`
 
