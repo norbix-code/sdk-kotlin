@@ -128,9 +128,9 @@ class ProjectHostTest {
     }
 
     @Test
-    fun theSocialSignInLinkStaysOnTheSharedHost() {
+    fun theSocialSignInLinkIsOnTheProjectHost() {
         val url = NorbixApi(projectId = virginia, apiKey = "k").membership.socialSignInUrl("google")
-        assertEquals("https://api.norbix.ai/v3/membership/auth/social/google?projectId=$virginia", url)
+        assertEquals("$virginiaHost/v3/membership/auth/social/google?projectId=$virginia", url)
     }
 
     // ── with a region ───────────────────────────────────────────────────────
@@ -173,10 +173,12 @@ class ProjectHostTest {
     }
 
     @Test
-    fun theSocialSignInLinkUsesTheRegionalSharedHost() {
+    fun withARegionTheSocialSignInLinkIsOnTheProjectHostNotTheRegionalSharedHost() {
+        // The shared regional host refuses a project processed in another
+        // region (CM-ERRORS-PROJECTS-040) before the start runs.
         val url = NorbixApi(projectId = germany, apiKey = "k", region = "nb-eu-germany")
             .membership.socialSignInUrl("google")
-        assertTrue(url.startsWith("https://nb-eu-germany.api.norbix.ai/v3/membership/auth/social/google?"), url)
+        assertEquals("$germanyHost/v3/membership/auth/social/google?projectId=$germany", url)
     }
 
     // ── another address is used as given ────────────────────────────────────
@@ -235,9 +237,9 @@ class ProjectHostTest {
         val req = request(regional.transport)
         assertEquals("$germanyHost/v3/echo", req.uri().toString())
         assertEquals(germany, req.header("norbix-project-id"))
-        assertTrue(
-            regional.membership.socialSignInUrl("google")
-                .startsWith("https://nb-eu-germany.api.norbix.ai/v3/membership/auth/social/google?"),
+        assertEquals(
+            "$germanyHost/v3/membership/auth/social/google?projectId=$germany",
+            regional.membership.socialSignInUrl("google"),
         )
     }
 
@@ -258,7 +260,8 @@ class ProjectHostTest {
         assertEquals(germany, req.header("norbix-project-id"))
 
         assertEquals(
-            "https://api.customer.com/v3/membership/auth/social/google?projectId=$germany",
+            "https://pr-184336d00e2141c3be5138e8dcf52e81.api.customer.com/v3/membership/auth/social/google" +
+                "?projectId=$germany",
             api.membership.socialSignInUrl("google"),
         )
 
@@ -292,7 +295,10 @@ class ProjectHostTest {
             "https://pr-184336d00e2141c3be5138e8dcf52e81.api.customer.com/v3/echo",
             request(api.transport).uri().toString(),
         )
-        assertTrue(api.membership.socialSignInUrl("google").startsWith("https://api.customer.com/v3/"))
+        assertTrue(
+            api.membership.socialSignInUrl("google")
+                .startsWith("https://pr-184336d00e2141c3be5138e8dcf52e81.api.customer.com/v3/"),
+        )
     }
 
     // ── the helper itself ───────────────────────────────────────────────────
