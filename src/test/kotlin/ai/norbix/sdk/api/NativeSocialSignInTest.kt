@@ -236,7 +236,7 @@ class NativeSocialSignInTest {
         }
     }
 
-    // ── no client (Android: NorbixApi needs java.net.http) ─────────────────
+    // ── no client (optional: the app sends the exchange itself) ────────────
 
     @Test
     fun theClientFreeStartUrlIsTheSameStringTheClientBuilds() {
