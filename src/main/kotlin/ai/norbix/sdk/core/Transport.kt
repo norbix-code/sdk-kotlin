@@ -66,8 +66,8 @@ data class TransportConfig(
      * When `true`, every call goes to the project's own host worked out from
      * [baseUrl] and the current project id by [projectApiBaseUrl] — e.g.
      * `https://pr-<32 hex>.api.norbix.ai` on a norbix.ai address, or a
-     * `{projectHostLabel}` template filled in — and browser links use its
-     * shared address. Only the API client sets it; the Hub never does.
+     * `{projectHostLabel}` template filled in — and so do browser links
+     * (the social sign-in start). Only the API client sets it; the Hub never does.
      */
     var useProjectHost: Boolean = false,
     /**
@@ -234,7 +234,11 @@ class Transport(
     fun requestBaseUrl(): String =
         if (projectHostOn()) projectApiBaseUrl(config.baseUrl, config.projectId).project else config.baseUrl
 
-    /** The shared address under [requestBaseUrl]: no project label, no `{projectHostLabel}`. */
+    /**
+     * The shared address under [requestBaseUrl]: no project label, no
+     * `{projectHostLabel}`. No SDK link is built on it any more (the social
+     * sign-in start moved to [requestBaseUrl]); kept for callers that read it.
+     */
     fun sharedBaseUrl(): String =
         if (projectHostOn()) projectApiBaseUrl(config.baseUrl, config.projectId).shared else config.baseUrl
 
@@ -425,21 +429,27 @@ class Transport(
      * [query] in order; null values are left out. [pathParams] are
      * percent-encoded.
      *
-     * The link stays on the shared host ([sharedBaseUrl]), never the
-     * project's own: the gateway's sign-in callback comes back to the shared
-     * host and its nonce cookie is host-only.
+     * The link is built on the project's own host ([requestBaseUrl]), the
+     * same host the API calls use: the gateway's sign-in callback comes back
+     * to that host (its `nb_social` cookie is host-only), and the shared host
+     * refuses a project processed in another region (`CM-ERRORS-PROJECTS-040`)
+     * before the start runs.
+     *
+     * [env] overrides the client's env for this link only.
      */
     fun navigationUrl(
         path: String,
         pathParams: Map<String, String> = emptyMap(),
         query: Map<String, String?> = emptyMap(),
+        env: String? = null,
     ): String {
         val request = linkedMapOf<String, Any?>()
         pathParams.forEach { (k, v) -> request[k] = enc(v).replace("+", "%20") }
         request["projectId"] = config.projectId.ifBlank { null }
-        if (config.env.isNotBlank() && config.env != "PROD") request["env"] = config.env
+        val linkEnv = env?.ifBlank { null } ?: config.env
+        if (linkEnv.isNotBlank() && linkEnv != "PROD") request["env"] = linkEnv
         request.putAll(query)
-        return buildUrlAndBody(sharedBaseUrl(), path, "GET", config.version, request).url
+        return buildUrlAndBody(requestBaseUrl(), path, "GET", config.version, request).url
     }
 
     private fun buildUrlAndBody(

@@ -65,9 +65,9 @@ private const val NORBIX_API_DOMAIN = "api.norbix.ai"
 private val PROJECT_LABEL = Regex("^pr-[0-9a-f]{32}$", RegexOption.IGNORE_CASE)
 
 /**
- * The two base URLs of a project's API calls: [project] is where its calls go,
- * [shared] is the same address without a project label (the social sign-in
- * link is built on it).
+ * The two base URLs of a project's API calls: [project] is where its calls
+ * (and the social sign-in start link) go, [shared] is the same address without
+ * a project label.
  */
 data class ProjectApiBaseUrl(val project: String, val shared: String)
 
