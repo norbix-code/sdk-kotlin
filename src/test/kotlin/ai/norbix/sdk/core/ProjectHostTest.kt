@@ -2,7 +2,6 @@ package ai.norbix.sdk.core
 
 import ai.norbix.sdk.api.NorbixApi
 import ai.norbix.sdk.hub.NorbixHub
-import java.net.http.HttpRequest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -43,7 +42,7 @@ class ProjectHostTest {
     private val germanyHost = "https://pr-184336d00e2141c3be5138e8dcf52e81.api.norbix.ai"
 
     /** The request a call would send, built by the transport's own pipeline. */
-    private fun request(transport: Transport, scope: Scope = Scope.PROJECT): HttpRequest =
+    private fun request(transport: Transport, scope: Scope = Scope.PROJECT): PreparedRequest =
         transport.buildRequest(
             path = "/{version}/echo",
             method = "GET",
@@ -54,9 +53,7 @@ class ProjectHostTest {
             env = null,
             region = null,
             language = null,
-        ).build()
-
-    private fun HttpRequest.header(name: String): String? = headers().firstValue(name).orElse(null)
+        )
 
     // ── the label ───────────────────────────────────────────────────────────
 
@@ -90,7 +87,7 @@ class ProjectHostTest {
             path = "/auth", method = "POST", request = mapOf("userName" to "alice"),
             scope = Scope.UNAUTHENTICATED, bearerToken = null, timeoutMs = null,
             env = null, region = null, language = null,
-        ).build()
+        )
         assertEquals("$virginiaHost/auth", req.uri().toString())
     }
 
