@@ -2,13 +2,16 @@ package ai.norbix.sdk.core
 
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import okhttp3.Headers
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import java.net.URI
 import java.net.URLEncoder
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
-import java.nio.charset.StandardCharsets
-import java.time.Duration
+import java.util.concurrent.TimeUnit
 
 /**
  * Authorization scope of a single request.
@@ -87,13 +90,24 @@ data class TransportConfig(
 /** The response header that carries a renewed bearer token (sessions, D18). */
 const val SESSION_TOKEN_HEADER: String = "norbix-session-token"
 
+/**
+ * Sends every call of one client. The HTTP engine is OkHttp, so the same code
+ * runs on the JVM and on Android (API 26 and up): `java.net.http` is not on
+ * Android, and `HttpURLConnection` on the JVM cannot send PATCH.
+ *
+ * Kept as the `java.net.http` transport behaved: redirects are not followed,
+ * a failed connection is not retried, no cookies are stored, the connect
+ * timeout is [TransportConfig.timeoutMs] and the per-call timeout bounds every
+ * wait for the server (see [send]).
+ */
 class Transport(
     var config: TransportConfig,
-    private val client: HttpClient = HttpClient.newBuilder()
-        .connectTimeout(Duration.ofMillis(config.timeoutMs))
-        .build(),
     private val gson: Gson = Gson(),
 ) : AutoCloseable {
+    private val client: OkHttpClient = sharedClient.newBuilder()
+        .connectTimeout(config.timeoutMs, TimeUnit.MILLISECONDS)
+        .build()
+
     fun send(
         path: String,
         method: String,
@@ -118,23 +132,19 @@ class Transport(
         )
         val sentToken = storedTokenSent(scope, bearerToken)
 
-        val response = try {
-            client.send(builder.build(), HttpResponse.BodyHandlers.ofString())
-        } catch (ex: Exception) {
-            throw NorbixError(code = "NORBIX_NETWORK_ERROR", message = ex.message ?: "Network error")
-        }
+        val response = execute(builder, timeoutMs) { it.string() }
         takeSessionToken(response, sentToken)
 
-        if (response.statusCode() >= 400) {
+        if (response.statusCode >= 400) {
             throw NorbixError.fromBody(
-                status = response.statusCode(),
-                parsed = parseJsonObject(response.body()),
-                raw = response.body(),
+                status = response.statusCode,
+                parsed = parseJsonObject(response.body),
+                raw = response.body,
                 retryAfterSeconds = retryAfterSecondsOf(response),
             )
         }
-        if (response.body().isBlank()) return null
-        val parsed = gson.fromJson(response.body(), Any::class.java)
+        if (response.body.isBlank()) return null
+        val parsed = gson.fromJson(response.body, Any::class.java)
 
         // A 2xx does not mean the call worked: the gateway answers a business
         // refusal with HTTP 200 and responseStatus.isSuccess = false, and that
@@ -142,8 +152,8 @@ class Transport(
         // content goes through sendBytes and never reaches this line.
         if (NorbixError.saysItFailed(parsed)) {
             throw NorbixError.fromBody(
-                status = response.statusCode(),
-                parsed = parseJsonObject(response.body()),
+                status = response.statusCode,
+                parsed = parseJsonObject(response.body),
                 raw = parsed,
                 retryAfterSeconds = retryAfterSecondsOf(response),
             )
@@ -194,29 +204,26 @@ class Transport(
         } else {
             storedTokenSent(scope, null)
         }
-        builder.method(
-            method,
-            if (body == null) HttpRequest.BodyPublishers.noBody() else HttpRequest.BodyPublishers.ofString(body),
-        )
+        builder.method = method
+        builder.body = body?.toByteArray(Charsets.UTF_8)
 
-        val response = try {
-            client.send(builder.build(), HttpResponse.BodyHandlers.ofString())
-        } catch (ex: Exception) {
-            throw NorbixError(code = "NORBIX_NETWORK_ERROR", message = ex.message ?: "Network error")
-        }
+        // An SSE stream (`text/event-stream` only) stays open as long as the
+        // server keeps it; a gap between events is not a timeout.
+        val streaming = accept.trim().equals("text/event-stream", ignoreCase = true)
+        val response = execute(builder, timeoutMs = null, streaming = streaming) { it.string() }
         takeSessionToken(response, sentToken)
-        if (response.statusCode() >= 400) {
+        if (response.statusCode >= 400) {
             throw NorbixError.fromBody(
-                status = response.statusCode(),
-                parsed = parseJsonObject(response.body()),
-                raw = response.body(),
+                status = response.statusCode,
+                parsed = parseJsonObject(response.body),
+                raw = response.body,
                 retryAfterSeconds = retryAfterSecondsOf(response),
             )
         }
         return RawResponse(
-            statusCode = response.statusCode(),
-            headers = response.headers().map(),
-            body = response.body(),
+            statusCode = response.statusCode,
+            headers = response.headers.toMultimap(),
+            body = response.body,
         )
     }
 
@@ -260,7 +267,7 @@ class Transport(
         region: String?,
         language: String?,
         accept: String = "application/json",
-    ): HttpRequest.Builder {
+    ): PreparedRequest {
         if (scope == Scope.ACCOUNT && config.accountId.isNullOrBlank()) {
             throw NorbixError(
                 code = "NORBIX_ACCOUNT_SCOPE_REQUIRED",
@@ -270,10 +277,8 @@ class Transport(
 
         val built = buildUrlAndBody(requestBaseUrl(), path, method, config.version, request)
 
-        val builder = HttpRequest.newBuilder()
-            .uri(URI.create(built.url))
-            .timeout(Duration.ofMillis(timeoutMs ?: config.timeoutMs))
-            .header("Accept", accept)
+        val builder = PreparedRequest(url = built.url, method = method)
+        builder.header("Accept", accept)
         config.defaultHeaders.forEach { (k, v) -> builder.header(k, v) }
 
         if (scope == Scope.OPTIONAL) {
@@ -320,13 +325,10 @@ class Transport(
             builder.setHeader("Accept-Language", resolvedLanguage)
         }
 
-        val bodyPublisher = if (built.body == null) {
-            HttpRequest.BodyPublishers.noBody()
-        } else {
+        if (built.body != null) {
             builder.header("Content-Type", "application/json")
-            HttpRequest.BodyPublishers.ofString(gson.toJson(built.body))
+            builder.body = gson.toJson(built.body).toByteArray(Charsets.UTF_8)
         }
-        builder.method(method, bodyPublisher)
 
         return builder
     }
@@ -365,17 +367,13 @@ class Transport(
         )
         val sentToken = storedTokenSent(scope, bearerToken)
 
-        val response = try {
-            client.send(builder.build(), HttpResponse.BodyHandlers.ofByteArray())
-        } catch (ex: Exception) {
-            throw NorbixError(code = "NORBIX_NETWORK_ERROR", message = ex.message ?: "Network error")
-        }
+        val response = execute(builder, timeoutMs) { it.bytes() }
         takeSessionToken(response, sentToken)
 
-        if (response.statusCode() >= 400) {
-            val text = String(response.body(), StandardCharsets.UTF_8)
+        if (response.statusCode >= 400) {
+            val text = String(response.body, Charsets.UTF_8)
             throw NorbixError.fromBody(
-                status = response.statusCode(),
+                status = response.statusCode,
                 parsed = parseJsonObject(text),
                 raw = text,
                 retryAfterSeconds = retryAfterSecondsOf(response),
@@ -383,7 +381,39 @@ class Transport(
         }
         // A success here is a file, not a document, so there is no
         // responseStatus to check — the bytes go back untouched.
-        return response.body()
+        return response.body
+    }
+
+    /**
+     * Sends [request] and reads the whole answer with [read]. Any failure to
+     * reach the server or to read its answer — no connection, a timeout, a
+     * dropped stream — is `NORBIX_NETWORK_ERROR`; an HTTP error status is not
+     * a failure here (the caller maps it).
+     *
+     * Timeouts: connecting is bounded by [TransportConfig.timeoutMs]; every
+     * later wait for the server — the answer's headers and each part of its
+     * body — by [timeoutMs] (per call) or [TransportConfig.timeoutMs]. A
+     * [streaming] answer (an SSE stream) has no read limit.
+     */
+    private fun <T> execute(
+        request: PreparedRequest,
+        timeoutMs: Long?,
+        streaming: Boolean = false,
+        read: (okhttp3.ResponseBody) -> T,
+    ): Answer<T> {
+        val okRequest = request.toOkHttp()
+        val waitMs = if (streaming) 0L else (timeoutMs ?: config.timeoutMs)
+        val callClient = client.newBuilder()
+            .readTimeout(waitMs, TimeUnit.MILLISECONDS)
+            .writeTimeout(timeoutMs ?: config.timeoutMs, TimeUnit.MILLISECONDS)
+            .build()
+        return try {
+            callClient.newCall(okRequest).execute().use { response: Response ->
+                Answer(response.code, response.headers, read(response.body!!))
+            }
+        } catch (ex: Exception) {
+            throw NorbixError(code = "NORBIX_NETWORK_ERROR", message = networkErrorMessage(ex))
+        }
     }
 
     /**
@@ -402,9 +432,9 @@ class Transport(
      * tell the app. Never for an API key, a per-call token, an empty header,
      * or a token that was replaced while the request was in flight.
      */
-    private fun takeSessionToken(response: HttpResponse<*>, sentToken: String?) {
+    private fun takeSessionToken(response: Answer<*>, sentToken: String?) {
         if (sentToken == null) return
-        val renewed = response.headers().firstValue(SESSION_TOKEN_HEADER).orElse(null)?.trim()
+        val renewed = response.headers[SESSION_TOKEN_HEADER]?.trim()
         if (renewed.isNullOrEmpty() || renewed == sentToken) return
         val swapped = synchronized(this) {
             if (config.bearerToken != sentToken) {
@@ -418,8 +448,8 @@ class Transport(
     }
 
     override fun close() {
-        // java.net.http.HttpClient does not expose close() on JDK 17.
-        // Hook kept for future migrations (e.g. OkHttp / Ktor client).
+        // Nothing to free: every Transport shares one OkHttp connection pool
+        // (idle connections close on their own after a few minutes).
     }
 
     /**
@@ -498,10 +528,83 @@ class Transport(
         return runCatching { gson.fromJson<Map<String, Any?>>(body, type) }.getOrDefault(emptyMap())
     }
 
-    private fun enc(value: String): String = URLEncoder.encode(value, StandardCharsets.UTF_8)
+    // The "UTF-8" overload: the Charset one is Java 10 and Android API 33 only.
+    private fun enc(value: String): String = URLEncoder.encode(value, "UTF-8")
+
+    private companion object {
+        /**
+         * One OkHttp client for the whole process, so every Transport shares
+         * its connection pool; each Transport derives its own timeouts from it.
+         * Redirects are not followed and a failed connection is not retried,
+         * as with the `java.net.http` client before; no cookie jar.
+         */
+        val sharedClient: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .followRedirects(false)
+                .followSslRedirects(false)
+                .retryOnConnectionFailure(false)
+                .build()
+        }
+
+        fun networkErrorMessage(ex: Exception): String {
+            // Android refuses network calls on the main thread and says
+            // nothing; tell the developer what to do instead.
+            if (ex.javaClass.name == "android.os.NetworkOnMainThreadException") {
+                return "Network calls are not allowed on the Android main thread. " +
+                    "Call the Norbix client from a background thread (for example Dispatchers.IO)."
+            }
+            return ex.message ?: "Network error"
+        }
+    }
 }
 
 private data class BuiltRequest(val url: String, val body: Map<String, Any?>?)
+
+/** An answer read to the end: status, headers and the body as [read] turned it. */
+internal class Answer<T>(val statusCode: Int, val headers: Headers, val body: T)
+
+/**
+ * A request ready to send: URL, verb, headers in order and the body bytes.
+ * Built by [Transport.buildRequest]; header names match without regard to case.
+ */
+internal class PreparedRequest(val url: String, var method: String) {
+    val headers: MutableList<Pair<String, String>> = mutableListOf()
+    var body: ByteArray? = null
+
+    /** Adds a header value; an earlier value of the same name stays. */
+    fun header(name: String, value: String) {
+        headers += name to value
+    }
+
+    /** Sets a header, replacing every earlier value of the same name. */
+    fun setHeader(name: String, value: String) {
+        headers.removeAll { it.first.equals(name, ignoreCase = true) }
+        headers += name to value
+    }
+
+    /** The first value of a header, or `null`. */
+    fun header(name: String): String? = headers.firstOrNull { it.first.equals(name, ignoreCase = true) }?.second
+
+    fun uri(): URI = URI.create(url)
+
+    fun toOkHttp(): Request {
+        val builder = Request.Builder().url(url)
+        headers.forEach { (k, v) -> builder.addHeader(k, v) }
+        val bytes = body
+        val requestBody: RequestBody? = when {
+            // The Content-Type header as set (OkHttp would otherwise replace it).
+            bytes != null -> bytes.toRequestBody(header("Content-Type")?.toMediaTypeOrNull())
+            // POST / PUT / PATCH always carry a body; an empty one, as before.
+            method.uppercase() in METHODS_WITH_BODY -> ByteArray(0).toRequestBody(null)
+            else -> null
+        }
+        return builder.method(method, requestBody).build()
+    }
+
+    private companion object {
+        val METHODS_WITH_BODY = setOf("POST", "PUT", "PATCH")
+    }
+}
 
 /**
  * A whole HTTP answer, as [Transport.sendRaw] returns it. Header names are
@@ -517,5 +620,5 @@ data class RawResponse(
 }
 
 /** The answer's `Retry-After` as whole seconds; `null` when absent or unreadable. */
-private fun retryAfterSecondsOf(response: HttpResponse<*>): Int? =
-    NorbixError.retryAfterSecondsOf(response.headers().firstValue("retry-after").orElse(null))
+private fun retryAfterSecondsOf(response: Answer<*>): Int? =
+    NorbixError.retryAfterSecondsOf(response.headers["retry-after"])

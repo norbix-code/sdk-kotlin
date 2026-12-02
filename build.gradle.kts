@@ -5,6 +5,9 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 plugins {
     kotlin("jvm") version "2.2.21"
     id("com.vanniktech.maven.publish") version "0.37.0"
+    // Proves the main code calls no JDK class or method that Android lacks:
+    // every class is checked against the Android API 26 signature (`check`).
+    id("ru.vyarus.animalsniffer") version "2.0.1"
 }
 
 group = "ai.norbix"
@@ -19,6 +22,12 @@ repositories {
 dependencies {
     implementation(kotlin("stdlib"))
     implementation("com.google.code.gson:gson:2.11.0")
+    // HTTP engine: runs on the JVM and on Android (minimum API 21), unlike
+    // java.net.http (not on Android) and HttpURLConnection (no PATCH on the JVM).
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+
+    // Android API 26 (8.0): the lowest level the SDK runs on (java.time, java.util.Base64).
+    signature("net.sf.androidscents.signature:android-api-level-26:8.0.0_r2@signature")
 
     testImplementation(kotlin("test"))
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.3")
@@ -39,6 +48,11 @@ tasks.test {
     useJUnitPlatform()
 }
 
+animalsniffer {
+    // Only the shipped code must run on Android; tests use the JDK freely.
+    sourceSets = listOf(project.sourceSets["main"])
+}
+
 // Maven Central (Sonatype Central Portal). Credentials and the signing key come
 // from ORG_GRADLE_PROJECT_* environment variables set by the release workflow:
 // mavenCentralUsername / mavenCentralPassword (Portal user token) and
@@ -53,7 +67,7 @@ mavenPublishing {
     pom {
         name.set("Norbix Kotlin SDK")
         description.set(
-            "Official Kotlin/JVM SDK for Norbix: NorbixApi (project data plane, api.norbix.ai) " +
+            "Official Kotlin SDK for Norbix (JVM and Android API 26+): NorbixApi (project data plane, api.norbix.ai) " +
                 "and NorbixHub (project / account configuration plane, hub.norbix.ai).",
         )
         inceptionYear.set("2026")
