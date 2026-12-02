@@ -17,7 +17,7 @@ running the flow on a device or emulator; publishing to Maven Central (manual, m
 2. [done] feat(membership): native pair `beginNativeSocialSignIn(provider, mode, env)` → `NativeSocialSignInStart(url, codeVerifier, provider, env)`; `completeNativeSocialSignIn(callback, codeVerifier, env)` → `SocialSignInResult` (`SignedIn` / `LinkCode` / `Failed`); `SocialSignInReturn.parse(callback)` — reuses `Pkce` and `exchangeSocialSignInCode`; unit tests
 3. [done] chore(types): `PublicSocialSignInDto.startUrl` / `callbackUrl` (Api + Hub references) and `MembershipIntegrationDto.callbackUrl` (Hub reference), added by hand in the generator's style — see Findings
 4. [done] docs(readme): Android (Custom Tabs, intent filter / App Link, `mode=android`, PKCE, redirect URI per env, errors), not supported (native id token), JVM server web flow, host rule; "not run on a device"
-5. [todo] build + tests green; ship with `nbx-ship`
+5. [doing] `./gradlew build test` BUILD SUCCESSFUL, 454 tests, 0 failures, 0 skipped (442 before: +12 in `NativeSocialSignInTest`); ship with `nbx-ship --wait-release --cleanup` (pull request, rebase merge; the release tag comes from semantic-release — Maven Central only when a maintainer publishes it)
 
 ## Changes
 | file | what changed | step |
