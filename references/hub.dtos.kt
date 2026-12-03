@@ -1,5 +1,5 @@
 /* Options:
-Date: 2026-11-30 13:02:29
+Date: 2026-12-03 10:14:23
 Version: 10.20
 Tip: To override a DTO option, remove "//" prefix before updating
 BaseUrl: http://localhost:5001
@@ -851,6 +851,17 @@ open class GetAccountUsageBilling : RequestBase(), IReturn<GetAccountUsageBillin
 {
     companion object { private val responseType = GetAccountUsageBillingResponse::class.java }
     override fun getResponseType(): Any? = GetAccountUsageBilling.responseType
+}
+
+/**
+* Get the account's current month costs: plan, extra usage, database clusters with their databases, add-ons, other regions.
+*/
+@Route(Path="/{version}/account/costs/current-month", Verbs="GET")
+@Api(Description="Get the account's current month costs: plan, extra usage, database clusters with their databases, add-ons, other regions.")
+open class GetAccountCurrentMonthCosts : RequestBase(), IReturn<GetAccountCurrentMonthCostsResponse>
+{
+    companion object { private val responseType = GetAccountCurrentMonthCostsResponse::class.java }
+    override fun getResponseType(): Any? = GetAccountCurrentMonthCosts.responseType
 }
 
 @Route(Path="/{version}/account/verify", Verbs="POST")
@@ -2454,6 +2465,7 @@ open class AccountVerifyPasskeyEnrollmentRequest : RequestBase(), IReturn<Accoun
 }
 
 @Route(Path="/{version}/account/emails/onboarding/{Token}", Verbs="GET")
+// @Route(Path="/v3/v3/account/emails/onboarding/{Token}", Verbs="GET")
 @DataContract
 open class OpenOnboardingEmailsLink : RequestBase(), IReturn<OnboardingEmailsResponse>
 {
@@ -2464,6 +2476,7 @@ open class OpenOnboardingEmailsLink : RequestBase(), IReturn<OnboardingEmailsRes
 }
 
 @Route(Path="/{version}/account/emails/onboarding/{Token}", Verbs="POST")
+// @Route(Path="/v3/v3/account/emails/onboarding/{Token}", Verbs="POST")
 @DataContract
 open class UseOnboardingEmailsLink : RequestBase(), IReturn<OnboardingEmailsResponse>
 {
@@ -2474,6 +2487,34 @@ open class UseOnboardingEmailsLink : RequestBase(), IReturn<OnboardingEmailsResp
     open var action:String? = null
     companion object { private val responseType = OnboardingEmailsResponse::class.java }
     override fun getResponseType(): Any? = UseOnboardingEmailsLink.responseType
+}
+
+@Route(Path="/{version}/account/me/email-preferences", Verbs="GET")
+open class GetMyEmailPreferences : RequestBase(), IReturn<MyEmailPreferencesResponse>
+{
+    companion object { private val responseType = MyEmailPreferencesResponse::class.java }
+    override fun getResponseType(): Any? = GetMyEmailPreferences.responseType
+}
+
+@Route(Path="/{version}/account/me/email-preferences", Verbs="PUT")
+@DataContract
+open class UpdateMyEmailPreferencesRequest : RequestBase(), IReturn<MyEmailPreferencesResponse>
+{
+    /**
+    * "Getting started tips": the onboarding e-mails. Leave out to keep it as it is.
+    */
+    @DataMember
+    @ApiMember(Description="\"Getting started tips\": the onboarding e-mails. Leave out to keep it as it is.")
+    open var gettingStartedTips:Boolean? = null
+
+    /**
+    * "News and offers": product news and offers. Leave out to keep it as it is.
+    */
+    @DataMember
+    @ApiMember(Description="\"News and offers\": product news and offers. Leave out to keep it as it is.")
+    open var newsAndOffers:Boolean? = null
+    companion object { private val responseType = MyEmailPreferencesResponse::class.java }
+    override fun getResponseType(): Any? = UpdateMyEmailPreferencesRequest.responseType
 }
 
 @Route(Path="/{version}/account/me", Verbs="GET")
@@ -3411,6 +3452,22 @@ open class UpdatePasswordComplexity : CodeMashRequestBase(), IReturn<UpdatePassw
     open var allowedSpecial:String? = null
     companion object { private val responseType = UpdatePasswordComplexityResponse::class.java }
     override fun getResponseType(): Any? = UpdatePasswordComplexity.responseType
+}
+
+/**
+* Replaces the app return addresses a social sign-in may come back to.
+*/
+@Route(Path="/{version}/membership/authentication/app-return-urls", Verbs="PUT")
+@Api(Description="Replaces the app return addresses a social sign-in may come back to.")
+open class UpdateAppReturnUrls : CodeMashRequestBase(), IReturn<EmptyResponse>
+{
+    /**
+    * The complete new list, e.g. ["myapp://auth/callback"]. Exact match; whatever is not in the list stops being allowed.
+    */
+    @ApiMember(Description="The complete new list, e.g. [\"myapp://auth/callback\"]. Exact match; whatever is not in the list stops being allowed.")
+    open var urls:ArrayList<String> = ArrayList<String>()
+    companion object { private val responseType = EmptyResponse::class.java }
+    override fun getResponseType(): Any? = UpdateAppReturnUrls.responseType
 }
 
 /**
@@ -4623,9 +4680,9 @@ open class InsertManyRecords : CodeMashRequestBase(), IReturn<EmptyResponse>
 
     open var databaseIntegrationId:String? = null
     /**
-    * The records to insert as a MongoDB extended-JSON array of documents.
+    * The records to insert as a MongoDB extended-JSON array of documents. A sent _id that belongs to a soft-deleted record of the collection is refused with CM-ERRORS-DATABASE-071 (409): use a new id or leave _id out.
     */
-    @ApiMember(Description="The records to insert as a MongoDB extended-JSON array of documents.", IsRequired=true)
+    @ApiMember(Description="The records to insert as a MongoDB extended-JSON array of documents. A sent _id that belongs to a soft-deleted record of the collection is refused with CM-ERRORS-DATABASE-071 (409): use a new id or leave _id out.", IsRequired=true)
     open var documents:String? = null
     companion object { private val responseType = EmptyResponse::class.java }
     override fun getResponseType(): Any? = InsertManyRecords.responseType
@@ -4646,9 +4703,9 @@ open class InsertRecord : CodeMashRequestBase(), IReturn<IdResponse>
 
     open var databaseIntegrationId:String? = null
     /**
-    * The record to insert, as a MongoDB extended-JSON document string.
+    * The record to insert, as a MongoDB extended-JSON document string. A sent _id that belongs to a soft-deleted record of the collection is refused with CM-ERRORS-DATABASE-071 (409): use a new id or leave _id out.
     */
-    @ApiMember(Description="The record to insert, as a MongoDB extended-JSON document string.", IsRequired=true)
+    @ApiMember(Description="The record to insert, as a MongoDB extended-JSON document string. A sent _id that belongs to a soft-deleted record of the collection is refused with CM-ERRORS-DATABASE-071 (409): use a new id or leave _id out.", IsRequired=true)
     open var document:String? = null
     companion object { private val responseType = IdResponse::class.java }
     override fun getResponseType(): Any? = InsertRecord.responseType
@@ -8354,6 +8411,12 @@ open class GetPushDevices : CodeMashListPaginationRequestBase(), IReturn<GetPush
     */
     @ApiMember(Description="Optional database integration id; omit to use the project's default.")
     open var databaseIntegrationId:String? = null
+
+    /**
+    * Optional push integration id: only the devices this integration can send to — its platform (Apple APNs → iOS, Firebase → Android …) and its kind of token. The Fake integration takes every device.
+    */
+    @ApiMember(Description="Optional push integration id: only the devices this integration can send to — its platform (Apple APNs → iOS, Firebase → Android …) and its kind of token. The Fake integration takes every device.")
+    open var integrationId:String? = null
     companion object { private val responseType = GetPushDevicesResponse::class.java }
     override fun getResponseType(): Any? = GetPushDevices.responseType
 }
@@ -12687,6 +12750,11 @@ open class GetAccountUsageBillingResponse : ResponseBase()
     open var item:UsageBillingDto? = null
 }
 
+open class GetAccountCurrentMonthCostsResponse : ResponseBase()
+{
+    open var item:CurrentMonthCostsDto? = null
+}
+
 @DataContract
 open class IdResponse : ResponseBase()
 {
@@ -12802,6 +12870,9 @@ open class CreateAccountResponse : IdResponse()
 
     @DataMember
     open var auth:AuthenticateResponse? = null
+
+    @DataMember
+    open var meta:HashMap<String,String>? = null
 }
 
 open class AccountTrustedDevicesResponse : ResponseBase()
@@ -12909,6 +12980,11 @@ open class OnboardingEmailsResponse : ResponseBase()
 {
     @DataMember
     open var stopped:Boolean? = null
+}
+
+open class MyEmailPreferencesResponse : ResponseBase()
+{
+    open var item:AccountEmailPreferencesDto? = null
 }
 
 open class GetMyAccountUserProfileResponse : ResponseBase()
@@ -13089,7 +13165,7 @@ open class GetDatabaseTaxonomyTermTreeResponse : ResponseBase()
 }
 
 @DataContract
-open class ApplyDatabaseSchemaBundleResponse : ResponseBase()
+open class ApplyDatabaseSchemaBundleResponse : ResponseBase(), IAiPartialResult
 {
     @DataMember
     open var tier:String? = null
@@ -15155,7 +15231,6 @@ open class OktaMembershipIntegrationRequest : MembershipIntegrationRequest()
     open var domain:String? = null
     open var clientId:String? = null
     open var clientSecret:String? = null
-    open var oAuthModes:ArrayList<OAuthModeConfig>? = null
 }
 
 open class XMembershipIntegrationRequest : MembershipIntegrationRequest()
@@ -15163,7 +15238,6 @@ open class XMembershipIntegrationRequest : MembershipIntegrationRequest()
     override var provider:MembershipProvider? = null
     open var apiKey:String? = null
     open var apiSecretKey:String? = null
-    open var oAuthModes:ArrayList<OAuthModeConfig>? = null
 }
 
 open class GoogleMembershipIntegrationRequest : MembershipIntegrationRequest()
@@ -15171,7 +15245,7 @@ open class GoogleMembershipIntegrationRequest : MembershipIntegrationRequest()
     override var provider:MembershipProvider? = null
     open var clientId:String? = null
     open var clientSecret:String? = null
-    open var oAuthModes:ArrayList<OAuthModeConfig>? = null
+    open var nativeClientIds:ArrayList<String>? = null
 }
 
 open class MicrosoftMembershipIntegrationRequest : MembershipIntegrationRequest()
@@ -15180,7 +15254,6 @@ open class MicrosoftMembershipIntegrationRequest : MembershipIntegrationRequest(
     open var tenantId:String? = null
     open var clientId:String? = null
     open var clientSecret:String? = null
-    open var oAuthModes:ArrayList<OAuthModeConfig>? = null
 }
 
 open class GitHubMembershipIntegrationRequest : MembershipIntegrationRequest()
@@ -15188,7 +15261,6 @@ open class GitHubMembershipIntegrationRequest : MembershipIntegrationRequest()
     override var provider:MembershipProvider? = null
     open var clientId:String? = null
     open var clientSecret:String? = null
-    open var oAuthModes:ArrayList<OAuthModeConfig>? = null
 }
 
 open class MetaMembershipIntegrationRequest : MembershipIntegrationRequest()
@@ -15196,7 +15268,6 @@ open class MetaMembershipIntegrationRequest : MembershipIntegrationRequest()
     override var provider:MembershipProvider? = null
     open var appId:String? = null
     open var appSecret:String? = null
-    open var oAuthModes:ArrayList<OAuthModeConfig>? = null
 }
 
 open class AppleMembershipIntegrationRequest : MembershipIntegrationRequest()
@@ -15208,7 +15279,6 @@ open class AppleMembershipIntegrationRequest : MembershipIntegrationRequest()
     open var keyId:String? = null
     open var privateKey:String? = null
     open var isProduction:Boolean? = null
-    open var oAuthModes:ArrayList<OAuthModeConfig>? = null
 }
 
 open class LemonSqueezyPaymentIntegrationRequest : PaymentIntegrationRequest()
@@ -16531,6 +16601,7 @@ open class GitHubMembershipIntegrationDto : MembershipIntegrationDto()
 open class GoogleMembershipIntegrationDto : MembershipIntegrationDto()
 {
     open var clientId:String? = null
+    open var nativeClientIds:ArrayList<String> = ArrayList<String>()
 }
 
 open class MetaMembershipIntegrationDto : MembershipIntegrationDto()
@@ -19608,6 +19679,28 @@ open class UsageBillingDto
 }
 
 @DataContract
+open class CurrentMonthCostsDto
+{
+    @DataMember
+    open var period:String? = null
+
+    @DataMember
+    open var plan:CostsPlanDto? = null
+
+    @DataMember
+    open var extraUsage:CostsExtraUsageDto? = null
+
+    @DataMember
+    open var clusters:ArrayList<CostsClusterDto> = ArrayList<CostsClusterDto>()
+
+    @DataMember
+    open var addOns:ArrayList<CostsAddOnDto> = ArrayList<CostsAddOnDto>()
+
+    @DataMember
+    open var otherRegions:ArrayList<CostsRegionDto> = ArrayList<CostsRegionDto>()
+}
+
+@DataContract
 open class PromotionResultDto
 {
     @DataMember
@@ -20184,6 +20277,19 @@ open class AccountPasskeyListItemDto
 }
 
 @DataContract
+open class AccountEmailPreferencesDto
+{
+    @DataMember
+    open var gettingStartedTips:Boolean? = null
+
+    @DataMember
+    open var newsAndOffers:Boolean? = null
+
+    @DataMember
+    open var alwaysSent:ArrayList<String> = ArrayList<String>()
+}
+
+@DataContract
 open class AiServiceUserDto
 {
     @DataMember
@@ -20486,6 +20592,9 @@ open class MembershipAuthenticationViewDto
 
     @DataMember
     open var flows:ArrayList<String> = ArrayList<String>()
+
+    @DataMember
+    open var appReturnUrls:ArrayList<String> = ArrayList<String>()
 }
 
 @DataContract
@@ -20724,6 +20833,11 @@ open class AppliedCollectionDto
 
     @DataMember
     open var linkedFields:ArrayList<String> = ArrayList<String>()
+}
+
+interface IAiPartialResult
+{
+    var hasPartialResult:Boolean?
 }
 
 @DataContract
@@ -23471,14 +23585,6 @@ enum class MembershipProvider
     Microsoft,
 }
 
-open class OAuthModeConfig
-{
-    open var name:DisplayName? = null
-    open var callbackUrl:Uri? = null
-    open var failureRedirectUrl:Uri? = null
-    open var roleName:RoleName? = null
-}
-
 enum class PaymentGatewayPlatform
 {
     Stripe,
@@ -23902,6 +24008,7 @@ open class IntegrationDto : IHasViewId
     open var lastIntegrationTestAtUtc:Date? = null
     open var lastIntegrationTestSucceeded:Boolean? = null
     open var lastIntegrationTestErrors:IReadOnlyList<String>? = null
+    open var lastIntegrationTestSteps:ArrayList<IntegrationTestResultItemDto>? = null
     open var humanDeliveryConfirmedAtUtc:Date? = null
     open var requiresHumanDeliveryConfirmation:Boolean? = null
 }
@@ -24796,6 +24903,98 @@ open class UsageWorkflowPeriodDto
 }
 
 @DataContract
+open class CostsPlanDto
+{
+    @DataMember
+    open var bundle:ManagedServiceBundle? = null
+
+    @DataMember
+    open var billingPeriod:SubscriptionBillingPeriod? = null
+
+    @DataMember
+    open var isTrial:Boolean? = null
+
+    @DataMember
+    open var renewsOn:Date? = null
+
+    @DataMember
+    open var enabledProjects:Int? = null
+
+    @DataMember
+    open var projectCap:Int? = null
+
+    @DataMember
+    open var includedRegions:Int? = null
+
+    @DataMember
+    open var regions:ArrayList<CostsRegionRefDto> = ArrayList<CostsRegionRefDto>()
+}
+
+@DataContract
+open class CostsExtraUsageDto
+{
+    @DataMember
+    open var totalCents:Long? = null
+
+    @DataMember
+    open var waived:String? = null
+
+    @DataMember
+    open var lines:ArrayList<CostsChargeDto> = ArrayList<CostsChargeDto>()
+}
+
+@DataContract
+open class CostsClusterDto
+{
+    @DataMember
+    open var id:String? = null
+
+    @DataMember
+    open var displayName:String? = null
+
+    @DataMember
+    open var region:CostsRegionRefDto? = null
+
+    @DataMember
+    open var tierCode:String? = null
+
+    @DataMember
+    open var databaseCount:Int? = null
+
+    @DataMember
+    open var thisMonthCents:Long? = null
+
+    @DataMember
+    open var databases:ArrayList<CostsDatabaseDto> = ArrayList<CostsDatabaseDto>()
+}
+
+@DataContract
+open class CostsAddOnDto
+{
+    @DataMember
+    open var code:String? = null
+
+    @DataMember
+    open var name:String? = null
+
+    @DataMember
+    open var quantity:Int? = null
+}
+
+@DataContract
+open class CostsRegionDto
+{
+    @DataMember
+    open var region:CostsRegionRefDto? = null
+
+    @DataMember
+    open var projectCount:Int? = null
+
+    @DataMember
+    open var clusters:ArrayList<CostsClusterDto> = ArrayList<CostsClusterDto>()
+}
+
+@DataContract
 open class PromotionSummaryDto
 {
     @DataMember
@@ -25102,6 +25301,9 @@ open class MembershipDto
 
     @DataMember
     open var systemRoleAttachments:ArrayList<RoleItemDto>? = null
+
+    @DataMember
+    open var systemRoleAttachmentsRevisions:HashMap<String,Long>? = null
 
     @DataMember
     open var authorization:AuthorizationDto? = null
@@ -27082,40 +27284,6 @@ open class DiagnosticRedisListItemDto
     open var status:String? = null
 }
 
-open class DisplayName
-{
-    open var value:String? = null
-}
-
-open class RoleName
-{
-    open var name:String? = null
-    open var displayName:String? = null
-    @Ignore()
-    open var isAdministrator:Boolean? = null
-
-    @Ignore()
-    open var isAuthenticated:Boolean? = null
-
-    @Ignore()
-    open var isGuest:Boolean? = null
-
-    @Ignore()
-    open var isRootRole:Boolean? = null
-
-    @Ignore()
-    open var isCollaboratorRole:Boolean? = null
-
-    @Ignore()
-    open var isProjectSystemRole:Boolean? = null
-
-    @Ignore()
-    open var isAccountSystemRole:Boolean? = null
-
-    @Ignore()
-    open var isSystemRole:Boolean? = null
-}
-
 @DataContract
 open class PaymentOrderLineDto
 {
@@ -27346,6 +27514,45 @@ open class UsageWorkflowProjectDto
 
     @DataMember
     open var stepRuns:Long? = null
+}
+
+@DataContract
+open class CostsRegionRefDto
+{
+    @DataMember
+    open var code:String? = null
+
+    @DataMember
+    open var name:String? = null
+}
+
+@DataContract
+open class CostsChargeDto
+{
+    @DataMember
+    open var name:String? = null
+
+    @DataMember
+    open var clusterId:String? = null
+
+    @DataMember
+    open var cents:Long? = null
+}
+
+@DataContract
+open class CostsDatabaseDto
+{
+    @DataMember
+    open var projectId:String? = null
+
+    @DataMember
+    open var projectName:String? = null
+
+    @DataMember
+    open var env:String? = null
+
+    @DataMember
+    open var integrationName:String? = null
 }
 
 @DataContract

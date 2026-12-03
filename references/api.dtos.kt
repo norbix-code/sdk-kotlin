@@ -1,5 +1,5 @@
 /* Options:
-Date: 2026-11-30 13:02:29
+Date: 2026-12-03 10:14:24
 Version: 10.20
 Tip: To override a DTO option, remove "//" prefix before updating
 BaseUrl: http://localhost:5002
@@ -821,9 +821,6 @@ open class StartLinkIdentityRequest : CodeMashRequestBase(), IReturn<StartLinkId
     open var provider:String? = null
 
     @DataMember
-    open var mode:String? = null
-
-    @DataMember
     open var returnUrl:String? = null
 
     @DataMember
@@ -982,17 +979,10 @@ open class StartSocialSignInRequest : CodeMashRequestBase(), IReturn<SocialSignI
     open var provider:String? = null
 
     /**
-    * Name of the integration's OAuth mode (which app page to come back to). Default: the only mode, else the first by name.
+    * The app page the user comes back to, with ?code=…&provider=… or ?error=…. Absolute https (http only on localhost) with its origin in the project's allowed origins, or exactly one of the project's app return addresses (e.g. myapp://auth/callback). Not sent: the environment's Admin Portal /oauth/callback (JSON 052 when there is no portal). Refused: the browser goes to the portal's /oauth/callback with error=return_url_not_allowed (JSON 052 without a portal).
     */
     @DataMember
-    @ApiMember(Description="Name of the integration's OAuth mode (which app page to come back to). Default: the only mode, else the first by name.")
-    open var mode:String? = null
-
-    /**
-    * Optional app page to come back to (success and failure). Absolute https (http only on localhost), origin in the project's allowed origins or the project's own hosted Admin Portal. Wins over the mode's pages. Refused: the browser goes to the mode's failure page with error=return_url_not_allowed (JSON 052 when the mode has none).
-    */
-    @DataMember
-    @ApiMember(Description="Optional app page to come back to (success and failure). Absolute https (http only on localhost), origin in the project's allowed origins or the project's own hosted Admin Portal. Wins over the mode's pages. Refused: the browser goes to the mode's failure page with error=return_url_not_allowed (JSON 052 when the mode has none).")
+    @ApiMember(Description="The app page the user comes back to, with ?code=…&provider=… or ?error=…. Absolute https (http only on localhost) with its origin in the project's allowed origins, or exactly one of the project's app return addresses (e.g. myapp://auth/callback). Not sent: the environment's Admin Portal /oauth/callback (JSON 052 when there is no portal). Refused: the browser goes to the portal's /oauth/callback with error=return_url_not_allowed (JSON 052 without a portal).")
     open var returnUrl:String? = null
 
     /**
@@ -1008,7 +998,7 @@ open class StartSocialSignInRequest : CodeMashRequestBase(), IReturn<SocialSignI
 /**
 * Membership
 */
-@Route(Path="/{version}/membership/auth/social/{Provider}/callback/{ProjectId}", Verbs="GET POST")
+@Route(Path="/{version}/membership/auth/social/{Provider}/callback/{ProjectId}/{Env}", Verbs="GET POST")
 @Api(Description="Membership")
 @DataContract
 open class SocialSignInCallbackRequest : CodeMashRequestBase(), IReturn<SocialSignInStartResponse>
@@ -1058,6 +1048,59 @@ open class ExchangeSocialSignInCodeRequest : CodeMashRequestBase(), IReturn<Soci
     open var codeVerifier:String? = null
     companion object { private val responseType = SocialSignInTokenResponse::class.java }
     override fun getResponseType(): Any? = ExchangeSocialSignInCodeRequest.responseType
+}
+
+/**
+* Membership
+*/
+@Route(Path="/{version}/membership/auth/social/{Provider}/id-token", Verbs="POST")
+@Api(Description="Membership")
+@DataContract
+open class SignInWithSocialIdTokenRequest : CodeMashRequestBase(), IReturn<SocialSignInTokenResponse>
+{
+    /**
+    * google, apple, microsoft, facebook or okta (GitHub and X have no ID token: use the browser sign-in).
+    */
+    @DataMember
+    @ApiMember(Description="google, apple, microsoft, facebook or okta (GitHub and X have no ID token: use the browser sign-in).", IsRequired=true)
+    open var provider:String? = null
+
+    /**
+    * The provider's ID token (a JWT) the app got from the provider's own sign-in on the phone. Its audience must be the integration's client id, a native client id (Google), the app bundle id or Services ID (Apple), or the app id (Facebook Limited Login).
+    */
+    @DataMember
+    @ApiMember(Description="The provider's ID token (a JWT) the app got from the provider's own sign-in on the phone. Its audience must be the integration's client id, a native client id (Google), the app bundle id or Services ID (Apple), or the app id (Facebook Limited Login).")
+    open var idToken:String? = null
+
+    /**
+    * Facebook on Android only: the Facebook access token, checked with Facebook (debug_token) instead of an ID token.
+    */
+    @DataMember
+    @ApiMember(Description="Facebook on Android only: the Facebook access token, checked with Facebook (debug_token) instead of an ID token.")
+    open var accessToken:String? = null
+
+    /**
+    * The random nonce the app made before asking the provider. Required when the token carries a nonce (as is, or its SHA-256 hex — Apple).
+    */
+    @DataMember
+    @ApiMember(Description="The random nonce the app made before asking the provider. Required when the token carries a nonce (as is, or its SHA-256 hex — Apple).")
+    open var rawNonce:String? = null
+
+    /**
+    * Apple only: the given name the app received on the user's first sign-in (Apple never puts it in the token).
+    */
+    @DataMember
+    @ApiMember(Description="Apple only: the given name the app received on the user's first sign-in (Apple never puts it in the token).")
+    open var givenName:String? = null
+
+    /**
+    * Apple only: the family name the app received on the user's first sign-in.
+    */
+    @DataMember
+    @ApiMember(Description="Apple only: the family name the app received on the user's first sign-in.")
+    open var familyName:String? = null
+    companion object { private val responseType = SocialSignInTokenResponse::class.java }
+    override fun getResponseType(): Any? = SignInWithSocialIdTokenRequest.responseType
 }
 
 /**
