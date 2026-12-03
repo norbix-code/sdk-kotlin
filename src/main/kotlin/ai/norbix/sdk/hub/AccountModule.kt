@@ -45,6 +45,30 @@ class AccountModule(private val transport: Transport) {
         scope = Scope.PROJECT,
     )
 
+    /**
+     * Reads the signed-in team member's own e-mail choices. The answer's
+     * `item` carries `gettingStartedTips`, `newsAndOffers` and `alwaysSent`
+     * (the kinds of e-mail that are always sent and cannot be turned off).
+     */
+    fun getMyEmailPreferences(request: Map<String, Any?> = emptyMap()): Any? = transport.send(
+        path = "/{version}/account/me/email-preferences",
+        method = "GET",
+        request = request,
+        scope = Scope.PROJECT,
+    )
+
+    /**
+     * Turns the signed-in team member's own optional e-mails on or off: pass
+     * `mapOf("gettingStartedTips" to false)` and / or `"newsAndOffers"`. A
+     * field left out keeps its value. Answers like `getMyEmailPreferences`.
+     */
+    fun updateMyEmailPreferences(request: Map<String, Any?> = emptyMap()): Any? = transport.send(
+        path = "/{version}/account/me/email-preferences",
+        method = "PUT",
+        request = request,
+        scope = Scope.PROJECT,
+    )
+
     fun resendAccountVerificationToken(request: Map<String, Any?> = emptyMap()): Any? = transport.send(
         path = "/{version}/account/verify/resend",
         method = "GET",
@@ -210,6 +234,18 @@ class AccountModule(private val transport: Transport) {
     fun upgradeFlexCluster(request: Map<String, Any?> = emptyMap()): Any? = transport.send(
         path = "/{version}/account/flex-clusters/{flexClusterId}/upgrade",
         method = "POST",
+        request = request,
+        scope = Scope.PROJECT,
+    )
+
+    /**
+     * The account's costs so far this month. The answer's `item` carries
+     * `period`, `plan`, `extraUsage` (when there is any), `clusters` (each
+     * with its `databases`), `addOns` and `otherRegions`.
+     */
+    fun getAccountCurrentMonthCosts(request: Map<String, Any?> = emptyMap()): Any? = transport.send(
+        path = "/{version}/account/costs/current-month",
+        method = "GET",
         request = request,
         scope = Scope.PROJECT,
     )

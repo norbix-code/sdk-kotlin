@@ -131,6 +131,13 @@ hub.notifications.createSmsCampaign(mapOf(
 // Your own team-member record (not the organisation profile) and your own phone.
 val me = hub.account.getMyAccountUserProfile()                          // GET /{version}/account/me
 hub.account.updateMyAccountUserPhone(mapOf("phone" to "+37060000000"))  // PUT /{version}/account/me/phone; "" clears it
+
+// Your own optional e-mails; a field left out keeps its value.
+val prefs = hub.account.getMyEmailPreferences()                          // GET /{version}/account/me/email-preferences
+hub.account.updateMyEmailPreferences(mapOf("newsAndOffers" to false))    // PUT /{version}/account/me/email-preferences
+
+// The account's costs so far this month (plan, extra usage, clusters, add-ons, other regions).
+val costs = hub.account.getAccountCurrentMonthCosts()                    // GET /{version}/account/costs/current-month
 ```
 
 The one-message calls `getSmsCampaignMessage`, `getEmailCampaignMessage` and

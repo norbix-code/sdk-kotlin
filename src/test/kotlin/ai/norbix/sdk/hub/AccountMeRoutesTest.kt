@@ -8,7 +8,8 @@ import kotlin.test.assertEquals
 
 /**
  * The signed-in team member's own record (`GET /account/me`) and own phone
- * number (`PUT /account/me/phone`) with a token only (no `accountId`), checked against a throw-away
+ * number (`PUT /account/me/phone`), own e-mail choices (`/account/me/email-preferences`) and the
+ * account's costs this month (`GET /account/costs/current-month`) with a token only (no `accountId`), checked against a throw-away
  * local server (verb, resolved path, auth header, body). Never a real gateway.
  */
 class AccountMeRoutesTest {
@@ -59,5 +60,32 @@ class AccountMeRoutesTest {
         @Suppress("UNCHECKED_CAST")
         val body = Gson().fromJson(rec.body, Map::class.java) as Map<String, Any?>
         assertEquals(mapOf("phone" to "+37060000000"), body)
+    }
+
+    @Test
+    fun getMyEmailPreferences() = withServer { hub, rec ->
+        hub.account.getMyEmailPreferences()
+        assertEquals("GET", rec.method)
+        assertEquals("/v3/account/me/email-preferences", rec.path)
+        assertEquals("Bearer token", rec.auth)
+    }
+
+    @Test
+    fun updateMyEmailPreferencesSendsOnlyTheGivenFieldsInThePutBody() = withServer { hub, rec ->
+        hub.account.updateMyEmailPreferences(mapOf("newsAndOffers" to false))
+        assertEquals("PUT", rec.method)
+        assertEquals("/v3/account/me/email-preferences", rec.path)
+        assertEquals("Bearer token", rec.auth)
+        @Suppress("UNCHECKED_CAST")
+        val body = Gson().fromJson(rec.body, Map::class.java) as Map<String, Any?>
+        assertEquals(mapOf("newsAndOffers" to false), body)
+    }
+
+    @Test
+    fun getAccountCurrentMonthCosts() = withServer { hub, rec ->
+        hub.account.getAccountCurrentMonthCosts()
+        assertEquals("GET", rec.method)
+        assertEquals("/v3/account/costs/current-month", rec.path)
+        assertEquals("Bearer token", rec.auth)
     }
 }
