@@ -6,6 +6,8 @@
 | `updateAccountProfile` | `PUT` | `/{version}/account/profile` | `project` |
 | `getMyAccountUserProfile` | `GET` | `/{version}/account/me` | `project` |
 | `updateMyAccountUserPhone` | `PUT` | `/{version}/account/me/phone` | `project` |
+| `getMyEmailPreferences` | `GET` | `/{version}/account/me/email-preferences` | `project` |
+| `updateMyEmailPreferences` | `PUT` | `/{version}/account/me/email-preferences` | `project` |
 | `resendAccountVerificationToken` | `GET` | `/{version}/account/verify/resend` | `project` |
 | `getAccountStatus` | `GET` | `/{version}/account/status` | `project` |
 | `createStripeCheckoutSession` | `POST` | `/{version}/account/stripe/create-checkout-session` | `project` |
@@ -18,6 +20,7 @@
 | `changeManagedServiceBundle` | `POST` | `/{version}/account/stripe/change-bundle` | `project` |
 | `getFlexClusters` | `GET` | `/{version}/account/flex-clusters` | `project` |
 | `upgradeFlexCluster` | `POST` | `/{version}/account/flex-clusters/{flexClusterId}/upgrade` | `project` |
+| `getAccountCurrentMonthCosts` | `GET` | `/{version}/account/costs/current-month` | `project` |
 | `createTeamMemberFromInvitation` | `POST` | `/{version}/account/team/member` | `unauthenticated` |
 | `verifyAccount` | `GET` | `/{version}/account/verify` | `unauthenticated` |
 | `deleteNotificationsGroup` | `DELETE` | `/{version}/account/projects/{projectId}/notifications/settings/group` | `project` |
