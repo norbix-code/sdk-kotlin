@@ -322,6 +322,8 @@ Every constructor argument is optional and resolved in this order:
 
 This means a script that exports `NORBIX_PROJECT_ID` and `NORBIX_API_KEY` can call `NorbixApi()` with no arguments.
 
+`baseUrl` and `version` follow the same order: an address or version you pass wins over `NORBIX_API_URL` / `NORBIX_HUB_URL` / `NORBIX_API_VERSION` / `NORBIX_HUB_VERSION`, and a variable set to an empty value counts as unset. (Up to v1.61.0 these four variables won over the argument.)
+
 ### Custom domain
 
 If Norbix answers on a custom domain, or you run it locally, point the SDK at it through `baseUrl` or the matching env var (for an install that serves project hosts, give its `{projectHostLabel}` template — see [Project host](#project-host)):
@@ -340,7 +342,7 @@ val hubLocal = NorbixHub(
 )
 ```
 
-Or, without code changes:
+Or, without code changes (used when the code passes no `baseUrl`):
 
 ```bash
 export NORBIX_API_URL=https://api.norbix.isidos.lt
@@ -358,7 +360,7 @@ val hub = NorbixHub(projectId = "proj_123", apiKey = "sk_live_xxx", region = "nb
 val api = NorbixApi(projectId = "proj_123", apiKey = "sk_live_xxx", region = "nb-eu-germany")
 ```
 
-Or, without code changes:
+Or, without code changes (used when the code passes no `baseUrl`):
 
 ```bash
 export NORBIX_REGION=nb-eu-germany

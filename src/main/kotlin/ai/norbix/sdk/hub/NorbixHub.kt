@@ -1,5 +1,6 @@
 package ai.norbix.sdk.hub
 
+import ai.norbix.sdk.core.ClientEnvironment
 import ai.norbix.sdk.core.LoginCredentials
 import ai.norbix.sdk.core.Scope
 import ai.norbix.sdk.core.Transport
@@ -31,8 +32,10 @@ class NorbixHub(
     env: String? = null,
     region: String? = null,
     language: String? = null,
-    baseUrl: String = DEFAULT_BASE_URL,
-    version: String = DEFAULT_VERSION,
+    /** Base address; `null` (the default) reads `NORBIX_HUB_URL`, then [DEFAULT_BASE_URL]. */
+    baseUrl: String? = null,
+    /** Route version; `null` (the default) reads `NORBIX_HUB_VERSION`, then [DEFAULT_VERSION]. */
+    version: String? = null,
     timeoutMs: Long = 30_000,
     defaultHeaders: Map<String, String> = emptyMap(),
     /** Called with a renewed bearer token (`norbix-session-token`); see [TransportConfig.onSessionToken]. */
@@ -65,14 +68,14 @@ class NorbixHub(
     private val managedBaseUrl: Boolean
 
     init {
-        val sysEnv = System.getenv()
+        val sysEnv = ClientEnvironment.read()
         // projectId is optional: an account owner logs in and lists projects
         // before choosing one (then setProjectId). Without a project no
         // `norbix-project-id` header is sent.
         val resolvedProject = projectId ?: sysEnv["NORBIX_PROJECT_ID"] ?: ""
 
         val resolvedRegion = (region ?: sysEnv["NORBIX_REGION"])?.takeIf { it.isNotBlank() }
-        val resolvedBaseUrl = sysEnv["NORBIX_HUB_URL"] ?: baseUrl
+        val resolvedBaseUrl = baseUrl ?: sysEnv["NORBIX_HUB_URL"]?.takeIf { it.isNotBlank() } ?: DEFAULT_BASE_URL
         // Regional base URL is composed only from the SDK default; a
         // user-supplied custom base URL is never rewritten.
         managedBaseUrl = resolvedBaseUrl == DEFAULT_BASE_URL
@@ -87,7 +90,7 @@ class NorbixHub(
                 region = resolvedRegion,
                 language = (language ?: sysEnv["NORBIX_LANGUAGE"])?.takeIf { it.isNotBlank() },
                 baseUrl = if (managedBaseUrl) regionalBaseUrl(resolvedRegion) else resolvedBaseUrl,
-                version = sysEnv["NORBIX_HUB_VERSION"] ?: version,
+                version = version ?: sysEnv["NORBIX_HUB_VERSION"]?.takeIf { it.isNotBlank() } ?: DEFAULT_VERSION,
                 timeoutMs = timeoutMs,
                 defaultHeaders = defaultHeaders,
                 onSessionToken = onSessionToken,
