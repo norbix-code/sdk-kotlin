@@ -1,5 +1,6 @@
 package ai.norbix.sdk.api
 
+import ai.norbix.sdk.core.ClientEnvironment
 import ai.norbix.sdk.core.LoginCredentials
 import ai.norbix.sdk.core.Scope
 import ai.norbix.sdk.core.Transport
@@ -40,8 +41,10 @@ class NorbixApi(
     env: String? = null,
     region: String? = null,
     language: String? = null,
-    baseUrl: String = DEFAULT_BASE_URL,
-    version: String = DEFAULT_VERSION,
+    /** Base address; `null` (the default) reads `NORBIX_API_URL`, then [DEFAULT_BASE_URL]. */
+    baseUrl: String? = null,
+    /** Route version; `null` (the default) reads `NORBIX_API_VERSION`, then [DEFAULT_VERSION]. */
+    version: String? = null,
     timeoutMs: Long = 30_000,
     defaultHeaders: Map<String, String> = emptyMap(),
     /** Called with a renewed bearer token (`norbix-session-token`); see [TransportConfig.onSessionToken]. */
@@ -66,12 +69,12 @@ class NorbixApi(
     private val managedBaseUrl: Boolean
 
     init {
-        val sysEnv = System.getenv()
+        val sysEnv = ClientEnvironment.read()
         val resolvedProject = projectId ?: sysEnv["NORBIX_PROJECT_ID"]
             ?: throw IllegalArgumentException("NorbixApi: projectId is required (pass it or set NORBIX_PROJECT_ID).")
 
         val resolvedRegion = (region ?: sysEnv["NORBIX_REGION"])?.takeIf { it.isNotBlank() }
-        val resolvedBaseUrl = sysEnv["NORBIX_API_URL"] ?: baseUrl
+        val resolvedBaseUrl = baseUrl ?: sysEnv["NORBIX_API_URL"]?.takeIf { it.isNotBlank() } ?: DEFAULT_BASE_URL
         // The regional base URL is composed only from the SDK default. Where
         // the calls go is decided per call from whichever base URL this is
         // (projectApiBaseUrl), a user-supplied one too.
@@ -87,7 +90,7 @@ class NorbixApi(
                 region = resolvedRegion,
                 language = (language ?: sysEnv["NORBIX_LANGUAGE"])?.takeIf { it.isNotBlank() },
                 baseUrl = if (managedBaseUrl) regionalBaseUrl(resolvedRegion) else resolvedBaseUrl,
-                version = sysEnv["NORBIX_API_VERSION"] ?: version,
+                version = version ?: sysEnv["NORBIX_API_VERSION"]?.takeIf { it.isNotBlank() } ?: DEFAULT_VERSION,
                 timeoutMs = timeoutMs,
                 defaultHeaders = defaultHeaders,
                 onSessionToken = onSessionToken,
