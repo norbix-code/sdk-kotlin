@@ -18493,6 +18493,10 @@ open class ImportUserRowDto
     @SerializedName("userGeneralInfo")
     open var userGeneralInfo:UserGeneralInfoDto? = null
 
+    @DataMember(Name="marketingOptIn")
+    @SerializedName("marketingOptIn")
+    open var marketingOptIn:Boolean? = null
+
     @DataMember(Name="roles")
     @SerializedName("roles")
     open var roles:ArrayList<String>? = null
