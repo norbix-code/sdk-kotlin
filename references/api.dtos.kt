@@ -370,7 +370,7 @@ open class SaveSystemUserWithPermissions : SaveUserWithRolesBase(), IReturn<IdRe
 @Route(Path="/{version}/membership/auth/register/guest", Verbs="POST")
 @Api(Description="Membership")
 @DataContract
-open class SaveGuestUser : SaveUser(), IReturn<SaveGuestUserResponse>
+open class SaveGuestUser : SaveNewUser(), IReturn<SaveGuestUserResponse>
 {
     companion object { private val responseType = SaveGuestUserResponse::class.java }
     override fun getResponseType(): Any? = SaveGuestUser.responseType
@@ -382,7 +382,7 @@ open class SaveGuestUser : SaveUser(), IReturn<SaveGuestUserResponse>
 @Route(Path="/{version}/membership/auth/register/phone", Verbs="POST")
 @Api(Description="Membership")
 @DataContract
-open class SavePhoneUser : SaveUser(), IReturn<IdResponse>
+open class SavePhoneUser : SaveNewUser(), IReturn<IdResponse>
 {
     /**
     * Phone number for the new user, in E.164 format.
@@ -400,7 +400,7 @@ open class SavePhoneUser : SaveUser(), IReturn<IdResponse>
 @Route(Path="/{version}/membership/auth/register/user-name", Verbs="POST")
 @Api(Description="Membership")
 @DataContract
-open class SaveUserNameUser : SaveUser(), IReturn<IdResponse>, IPublicRegistrationRequest
+open class SaveUserNameUser : SaveNewUser(), IReturn<IdResponse>, IPublicRegistrationRequest
 {
     @DataMember
     open var password:String? = null
@@ -424,7 +424,7 @@ open class SaveUserNameUser : SaveUser(), IReturn<IdResponse>, IPublicRegistrati
 @Route(Path="/{version}/membership/auth/register/email", Verbs="POST")
 @Api(Description="Membership")
 @DataContract
-open class SaveEmailUser : SaveUser(), IReturn<IdResponse>, IPublicRegistrationRequest
+open class SaveEmailUser : SaveNewUser(), IReturn<IdResponse>, IPublicRegistrationRequest
 {
     @DataMember
     open var password:String? = null
@@ -798,6 +798,14 @@ open class FinishInvitationRequest : CodeMashRequestBase(), IReturn<EmptyRespons
     @DataMember
     @ApiMember(Description="Optional last name; wins over the one taken from FullName.")
     open var lastName:String? = null
+
+    /**
+    * Optional. The person's own choice: true = send them news and offers. Leave it out and the person starts with marketing off. Transactional e-mails are always sent.
+    */
+    @DataMember
+    @ApiMember(DataType="boolean", Description="Optional. The person's own choice: true = send them news and offers. Leave it out and the person starts with marketing off. Transactional e-mails are always sent.", Name="MarketingOptIn")
+    open var marketingOptIn:Boolean? = null
+
     companion object { private val responseType = EmptyResponse::class.java }
     override fun getResponseType(): Any? = FinishInvitationRequest.responseType
 }
@@ -6306,7 +6314,7 @@ open class UserGeneralInfoDto
 }
 
 @DataContract
-open class SaveUserWithRolesBase : SaveUser()
+open class SaveUserWithRolesBase : SaveNewUser()
 {
     @DataMember
     open var roles:ArrayList<String> = ArrayList<String>()
@@ -6349,6 +6357,17 @@ open class SaveUser : CodeMashRequestBase()
     @DataMember
     @ApiMember(DataType="boolean", Description="Ignore UserRegistersAsRole from Membership Settings", Name="IgnoreUserRegistersAsRole", ParameterType="body")
     open var ignoreUserRegistersAsRole:Boolean? = null
+}
+
+@DataContract
+open class SaveNewUser : SaveUser()
+{
+    /**
+    * The person's own marketing choice (the sign-up form's checkbox). true = they agreed to marketing messages; false or not sent = marketing starts blocked. Only for the new login and a new contact; an existing contact keeps its choice. Transactional messages are always sent.
+    */
+    @DataMember
+    @ApiMember(DataType="boolean", Description="The person's own marketing choice (the sign-up form's checkbox). true = they agreed to marketing messages; false or not sent = marketing starts blocked. Only for the new login and a new contact; an existing contact keeps its choice. Transactional messages are always sent.", Name="MarketingOptIn", ParameterType="body")
+    open var marketingOptIn:Boolean? = null
 }
 
 interface IPublicRegistrationRequest
