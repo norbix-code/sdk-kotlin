@@ -30,24 +30,48 @@ class MembershipModule(private val transport: Transport) {
         scope = Scope.PROJECT,
     )
 
-    fun saveUserNameUser(request: Map<String, Any?> = emptyMap()): Any? = transport.send(
+    /**
+     * Signs a person up with a user name and password.
+     *
+     * `marketingOptIn`: true = the person agreed to news and offers. Leave it
+     * out and the person starts with marketing off. Transactional e-mails
+     * always go. When given, it wins over a `marketingOptIn` in `request`.
+     */
+    @JvmOverloads
+    fun saveUserNameUser(request: Map<String, Any?> = emptyMap(), marketingOptIn: Boolean? = null): Any? = transport.send(
         path = "/{version}/membership/auth/register/user-name",
         method = "POST",
-        request = request,
+        request = withMarketingOptIn(request, marketingOptIn),
         scope = Scope.OPTIONAL,
     )
 
-    fun saveEmailUser(request: Map<String, Any?> = emptyMap()): Any? = transport.send(
+    /**
+     * Signs a person up with an e-mail address and password.
+     *
+     * `marketingOptIn`: true = the person agreed to news and offers. Leave it
+     * out and the person starts with marketing off. Transactional e-mails
+     * always go. When given, it wins over a `marketingOptIn` in `request`.
+     */
+    @JvmOverloads
+    fun saveEmailUser(request: Map<String, Any?> = emptyMap(), marketingOptIn: Boolean? = null): Any? = transport.send(
         path = "/{version}/membership/auth/register/email",
         method = "POST",
-        request = request,
+        request = withMarketingOptIn(request, marketingOptIn),
         scope = Scope.OPTIONAL,
     )
 
-    fun savePhoneUser(request: Map<String, Any?> = emptyMap()): Any? = transport.send(
+    /**
+     * Signs a person up with a phone number.
+     *
+     * `marketingOptIn`: true = the person agreed to news and offers. Leave it
+     * out and the person starts with marketing off. Transactional e-mails
+     * always go. When given, it wins over a `marketingOptIn` in `request`.
+     */
+    @JvmOverloads
+    fun savePhoneUser(request: Map<String, Any?> = emptyMap(), marketingOptIn: Boolean? = null): Any? = transport.send(
         path = "/{version}/membership/auth/register/phone",
         method = "POST",
-        request = request,
+        request = withMarketingOptIn(request, marketingOptIn),
         scope = Scope.PROJECT,
     )
 
@@ -534,4 +558,6 @@ class MembershipModule(private val transport: Transport) {
         scope = Scope.PROJECT,
     )
 
+    private fun withMarketingOptIn(request: Map<String, Any?>, marketingOptIn: Boolean?): Map<String, Any?> =
+        if (marketingOptIn == null) request else request + ("marketingOptIn" to marketingOptIn)
 }
