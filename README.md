@@ -92,6 +92,16 @@ val profile = hub.account.getAccountProfile()
 println(profile)
 ```
 
+### Sign-up: the person's marketing choice
+
+`saveEmailUser`, `saveUserNameUser` and `savePhoneUser` take `marketingOptIn`:
+`true` when the person agreed to news and offers. Leave it out and the person
+starts with marketing off. Transactional e-mails always go.
+
+```kotlin
+api.membership.saveEmailUser(mapOf("email" to "ada@example.com", "password" to "secret1"), marketingOptIn = true)
+```
+
 ### Preview a notification with its signed link (no sign-in)
 
 The push, email and SMS preview routes open with the signed link (`hash`)

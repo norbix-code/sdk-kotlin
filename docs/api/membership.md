@@ -47,6 +47,23 @@
 | `NativeSocialSignIn.begin` / `.exchangeRequest` / `.idTokenRequest` (core, no client — optional) | — | the same start URL, the exchange and the id-token sign-in as plain requests; nothing sent | — |
 | `completeNativeSocialSignIn` | `POST` | reads the app callback, then `/{version}/membership/auth/social/{Provider}/exchange` (none for an error or a link code) | `unauthenticated` |
 
+## Sign-up and marketing
+
+`saveEmailUser`, `saveUserNameUser` and `savePhoneUser` take `marketingOptIn`:
+`true` when the person agreed to news and offers (the sign-up form's checkbox).
+Leave it out and the person starts with marketing off. Transactional e-mails
+always go. A person who is already a contact keeps their own choice.
+
+```kotlin
+api.membership.saveEmailUser(
+    mapOf("email" to "ada@example.com", "password" to "secret1"),
+    marketingOptIn = true,
+)
+```
+
+The same key goes in `marketingOptIn` of a request map; the parameter wins when
+both are given. From Java the one-argument form still works (`@JvmOverloads`).
+
 ## Social sign-in and link identity
 
 Project users can sign in with Google, Apple, Microsoft, GitHub, Facebook, X or
