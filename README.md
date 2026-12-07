@@ -298,6 +298,55 @@ api.login(LoginCredentials("alice@team.io", "secret", rememberMe = true))
 - When the token has expired the call fails with 401 (`NorbixError`) and the
   app shows its sign-in again.
 
+### Sign-in code
+
+A project can ask every password sign-in for a 6-digit code sent to the
+login's e-mail address (project setting `RequireSignInEmailCode`). There are no
+extra routes:
+
+1. The first `api.login` (right password, no code) fails with
+   `NorbixSignInCodeError`, `kind == SignInCodeKind.CODE_NEEDED`. Nobody is
+   signed in, a code is in the mailbox, and `sentTo` is the masked address to
+   show.
+2. Send the same user name and password again with `signInCode`.
+
+The same call without a code sends a new one (nothing new is sent within 30
+seconds). A login with no e-mail address is not asked. The SDK never keeps the
+password: hold it in memory only while the code screen is open.
+
+```kotlin
+import ai.norbix.sdk.core.LoginCredentials
+import ai.norbix.sdk.core.NorbixSignInCodeError
+import ai.norbix.sdk.core.SignInCodeKind
+
+val tom = LoginCredentials("tom.baker@bookclub.example", password)
+try {
+    api.login(tom)
+} catch (error: NorbixSignInCodeError) {
+    // error.kind: CODE_NEEDED, WRONG_CODE, LOCKED, TOO_MANY_CODES, CANNOT_SEND
+    if (error.kind == SignInCodeKind.CODE_NEEDED) showCodeScreen(error.sentTo) // "to•••@bookclub.example"
+}
+// later, with the code the user typed:
+api.login(tom.copy(signInCode = "123456"))
+```
+
+`NorbixSignInCodeError` is still a `NorbixError` (HTTP 401), so an older
+`catch (e: NorbixError)` keeps working. From Java, `isSignInCodeError(error)`
+does the same check. `api.auth.authenticate(request, signInCode)` sends the
+code the same way (`meta.signInCode`, beside any `meta` of the request).
+
+| `kind` | gateway code (HTTP 401) | what to do |
+| --- | --- | --- |
+| `CODE_NEEDED` | `CM-ERRORS-MEMBERSHIP-USERS-055` | ask for the code; `method` is `EmailCode`, `sentTo` the masked address |
+| `WRONG_CODE` | `…-056` | wrong, used or older than 10 minutes: let the user type again or ask for a new code |
+| `LOCKED` | `…-057` | five wrong codes: code sign-in is locked for 30 minutes |
+| `TOO_MANY_CODES` | `…-058` | five codes sent within 30 minutes: wait before asking for another |
+| `CANNOT_SEND` | `…-059` | the project cannot send the e-mail right now |
+
+The five codes are also constants: `SIGN_IN_CODE_NEEDED_ERROR_CODE`,
+`SIGN_IN_CODE_WRONG_ERROR_CODE`, `SIGN_IN_CODE_LOCKED_ERROR_CODE`,
+`SIGN_IN_CODE_TOO_MANY_ERROR_CODE`, `SIGN_IN_CODE_CANNOT_SEND_ERROR_CODE`.
+
 ## Configuration
 
 Every constructor argument is optional and resolved in this order:

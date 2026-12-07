@@ -1,5 +1,5 @@
 /* Options:
-Date: 2026-12-03 10:14:24
+Date: 2026-12-07 19:18:07
 Version: 10.20
 Tip: To override a DTO option, remove "//" prefix before updating
 BaseUrl: http://localhost:5002
@@ -805,7 +805,6 @@ open class FinishInvitationRequest : CodeMashRequestBase(), IReturn<EmptyRespons
     @DataMember
     @ApiMember(DataType="boolean", Description="Optional. The person's own choice: true = send them news and offers. Leave it out and the person starts with marketing off. Transactional e-mails are always sent.", Name="MarketingOptIn")
     open var marketingOptIn:Boolean? = null
-
     companion object { private val responseType = EmptyResponse::class.java }
     override fun getResponseType(): Any? = FinishInvitationRequest.responseType
 }
@@ -1006,7 +1005,8 @@ open class StartSocialSignInRequest : CodeMashRequestBase(), IReturn<SocialSignI
 /**
 * Membership
 */
-@Route(Path="/{version}/membership/auth/social/{Provider}/callback/{ProjectId}/{Env}", Verbs="GET POST")
+@Route(Path="/{version}/membership/auth/social/{Provider}/callback/{Env}", Verbs="GET POST")
+// @Route(Path="/{version}/membership/auth/social/{Provider}/callback/{ProjectId}/{Env}", Verbs="GET POST")
 @Api(Description="Membership")
 @DataContract
 open class SocialSignInCallbackRequest : CodeMashRequestBase(), IReturn<SocialSignInStartResponse>
@@ -1054,6 +1054,13 @@ open class ExchangeSocialSignInCodeRequest : CodeMashRequestBase(), IReturn<Soci
     @DataMember
     @ApiMember(Description="The PKCE code verifier whose S256 was sent as codeChallenge at the start. Required when the start had a codeChallenge; must be left out when it had none (CM-ERRORS-MEMBERSHIP-058, the code is used up).")
     open var codeVerifier:String? = null
+
+    /**
+    * How the sign-in ends. token (default): the bearer token, as before. session: a native server session — the same revocable session a password sign-in creates — and its sessionId in the answer, no token (for a server that keeps it in an HttpOnly cookie and sends it as ss-id). browserSession: the same session set as this browser's session cookie (ss-id / ss-pid, HttpOnly, SameSite=Strict); the answer carries neither a token nor the id. A browserSession call from another site is refused (CM-ERRORS-MEMBERSHIP-066). Unknown: CM-ERRORS-MEMBERSHIP-065. A refused mode never uses the code.
+    */
+    @DataMember
+    @ApiMember(Description="How the sign-in ends. token (default): the bearer token, as before. session: a native server session — the same revocable session a password sign-in creates — and its sessionId in the answer, no token (for a server that keeps it in an HttpOnly cookie and sends it as ss-id). browserSession: the same session set as this browser's session cookie (ss-id / ss-pid, HttpOnly, SameSite=Strict); the answer carries neither a token nor the id. A browserSession call from another site is refused (CM-ERRORS-MEMBERSHIP-066). Unknown: CM-ERRORS-MEMBERSHIP-065. A refused mode never uses the code.")
+    open var mode:String? = null
     companion object { private val responseType = SocialSignInTokenResponse::class.java }
     override fun getResponseType(): Any? = ExchangeSocialSignInCodeRequest.responseType
 }
@@ -1107,6 +1114,13 @@ open class SignInWithSocialIdTokenRequest : CodeMashRequestBase(), IReturn<Socia
     @DataMember
     @ApiMember(Description="Apple only: the family name the app received on the user's first sign-in.")
     open var familyName:String? = null
+
+    /**
+    * How the sign-in ends. token (default): the bearer token, as before. session: a native server session — the same revocable session a password sign-in creates — and its sessionId in the answer, no token (for a server that keeps it in an HttpOnly cookie and sends it as ss-id). browserSession: the same session set as this browser's session cookie (ss-id / ss-pid, HttpOnly, SameSite=Strict); the answer carries neither a token nor the id. A browserSession call from another site is refused (CM-ERRORS-MEMBERSHIP-066). Unknown: CM-ERRORS-MEMBERSHIP-065. A refused mode never uses the token.
+    */
+    @DataMember
+    @ApiMember(Description="How the sign-in ends. token (default): the bearer token, as before. session: a native server session — the same revocable session a password sign-in creates — and its sessionId in the answer, no token (for a server that keeps it in an HttpOnly cookie and sends it as ss-id). browserSession: the same session set as this browser's session cookie (ss-id / ss-pid, HttpOnly, SameSite=Strict); the answer carries neither a token nor the id. A browserSession call from another site is refused (CM-ERRORS-MEMBERSHIP-066). Unknown: CM-ERRORS-MEMBERSHIP-065. A refused mode never uses the token.")
+    open var mode:String? = null
     companion object { private val responseType = SocialSignInTokenResponse::class.java }
     override fun getResponseType(): Any? = SignInWithSocialIdTokenRequest.responseType
 }
@@ -1201,10 +1215,10 @@ open class UpdateUserPreferencesRequest : CodeMashRequestBase(), IReturn<EmptyRe
     open var blockAllMarketingMessages:Boolean? = null
 
     /**
-    * Per communication channel, the set of tags blocked for this user. Full replacement.
+    * Tags blocked for this user, keyed by delivery channel (Email, Sms, Push) or by communication channel (Marketing, Transactional) — a communication-channel key blocks the tag on every delivery channel. Full replacement.
     */
     @DataMember
-    @ApiMember(Description="Per communication channel, the set of tags blocked for this user. Full replacement.")
+    @ApiMember(Description="Tags blocked for this user, keyed by delivery channel (Email, Sms, Push) or by communication channel (Marketing, Transactional) — a communication-channel key blocks the tag on every delivery channel. Full replacement.")
     open var blockedTags:HashMap<String,HashSet<String>>? = null
 
     /**
@@ -5321,6 +5335,9 @@ open class SocialSignInTokenResponse : ResponseBase()
     open var bearerToken:String? = null
 
     @DataMember
+    open var sessionId:String? = null
+
+    @DataMember
     open var userId:String? = null
 
     @DataMember
@@ -6328,45 +6345,13 @@ open class SaveUserWithRolesBase : SaveNewUser()
 }
 
 @DataContract
-open class SaveUser : CodeMashRequestBase()
-{
-    /**
-    * Database integration id. Optional — defaults to the request environment's default integration.
-    */
-    @DataMember
-    @ApiMember(Description="Database integration id. Optional — defaults to the request environment's default integration.")
-    open var databaseIntegrationId:String? = null
-
-    /**
-    * User Info
-    */
-    @DataMember
-    @ApiMember(DataType="object", Description="User Info", Name="UserGeneralInfo", ParameterType="body")
-    open var userGeneralInfo:UserGeneralInfoDto? = null
-
-    /**
-    * Attach this login to an existing user id. Optional.
-    */
-    @DataMember
-    @ApiMember(Description="Attach this login to an existing user id. Optional.")
-    open var userId:String? = null
-
-    /**
-    * Ignore UserRegistersAsRole from Membership Settings
-    */
-    @DataMember
-    @ApiMember(DataType="boolean", Description="Ignore UserRegistersAsRole from Membership Settings", Name="IgnoreUserRegistersAsRole", ParameterType="body")
-    open var ignoreUserRegistersAsRole:Boolean? = null
-}
-
-@DataContract
 open class SaveNewUser : SaveUser()
 {
     /**
-    * The person's own marketing choice (the sign-up form's checkbox). true = they agreed to marketing messages; false or not sent = marketing starts blocked. Only for the new login and a new contact; an existing contact keeps its choice. Transactional messages are always sent.
+    * Optional. The person's own choice (the sign-up form's "Send me news and offers" box): true = send them news and offers. Leave it out and the person starts with marketing off. A person who is already a contact keeps their choice. Transactional e-mails are always sent.
     */
     @DataMember
-    @ApiMember(DataType="boolean", Description="The person's own marketing choice (the sign-up form's checkbox). true = they agreed to marketing messages; false or not sent = marketing starts blocked. Only for the new login and a new contact; an existing contact keeps its choice. Transactional messages are always sent.", Name="MarketingOptIn", ParameterType="body")
+    @ApiMember(DataType="boolean", Description="Optional. The person's own choice (the sign-up form's \"Send me news and offers\" box): true = send them news and offers. Leave it out and the person starts with marketing off. A person who is already a contact keeps their choice. Transactional e-mails are always sent.", Name="MarketingOptIn", ParameterType="body")
     open var marketingOptIn:Boolean? = null
 }
 
@@ -6411,6 +6396,38 @@ open class CodeMashListPaginationRequestBase : RequestBase(), IHasProjectId, IHa
     @DataMember
     @ApiMember(DataType="integer", Description="Amount of records to return.", Format="int32", Name="pageSize", ParameterType="query")
     open var pageSize:Int? = null
+}
+
+@DataContract
+open class SaveUser : CodeMashRequestBase()
+{
+    /**
+    * Database integration id. Optional — defaults to the request environment's default integration.
+    */
+    @DataMember
+    @ApiMember(Description="Database integration id. Optional — defaults to the request environment's default integration.")
+    open var databaseIntegrationId:String? = null
+
+    /**
+    * User Info
+    */
+    @DataMember
+    @ApiMember(DataType="object", Description="User Info", Name="UserGeneralInfo", ParameterType="body")
+    open var userGeneralInfo:UserGeneralInfoDto? = null
+
+    /**
+    * Attach this login to an existing user id. Optional.
+    */
+    @DataMember
+    @ApiMember(Description="Attach this login to an existing user id. Optional.")
+    open var userId:String? = null
+
+    /**
+    * Ignore UserRegistersAsRole from Membership Settings
+    */
+    @DataMember
+    @ApiMember(DataType="boolean", Description="Ignore UserRegistersAsRole from Membership Settings", Name="IgnoreUserRegistersAsRole", ParameterType="body")
+    open var ignoreUserRegistersAsRole:Boolean? = null
 }
 
 interface IPasskeyCeremonyRequest

@@ -1,5 +1,5 @@
 /* Options:
-Date: 2026-12-03 10:14:23
+Date: 2026-12-07 19:18:06
 Version: 10.20
 Tip: To override a DTO option, remove "//" prefix before updating
 BaseUrl: http://localhost:5001
@@ -732,6 +732,14 @@ open class CreateStripeCheckoutSession : RequestBase(), IReturn<CreateStripeChec
     open var embedded:Boolean? = null
     companion object { private val responseType = CreateStripeCheckoutSessionResponse::class.java }
     override fun getResponseType(): Any? = CreateStripeCheckoutSession.responseType
+}
+
+@Route(Path="/{version}/account/stripe/end-trial", Verbs="POST")
+@DataContract
+open class EndManagedServiceTrial : RequestBase(), IReturn<EmptyResponse>
+{
+    companion object { private val responseType = EmptyResponse::class.java }
+    override fun getResponseType(): Any? = EndManagedServiceTrial.responseType
 }
 
 @Route(Path="/{version}/account/stripe/get-portal-url", Verbs="POST")
@@ -3326,6 +3334,12 @@ open class UpdateAuthorizationSettings : CodeMashRequestBase(), IReturn<EmptyRes
     */
     @ApiMember(Description="Setting = 'RequireEmailVerification': true = a password sign-in is refused (CM-ERRORS-MEMBERSHIP-USERS-052) until the user opened the verification link. Needs verification e-mails on ('AllowUserVerification'). Default false.")
     open var requireEmailVerification:Boolean? = null
+
+    /**
+    * Setting = 'RequireSignInEmailCode': true = every password sign-in of this project's users also needs a 6-digit code sent to the login's e-mail address. The first sign-in call answers 401 CM-ERRORS-MEMBERSHIP-USERS-055 (meta.method = EmailCode, meta.sentTo); the second sends the same password plus meta.signInCode. Needs an e-mail integration. A login with no e-mail address is not asked. Default false.
+    */
+    @ApiMember(Description="Setting = 'RequireSignInEmailCode': true = every password sign-in of this project's users also needs a 6-digit code sent to the login's e-mail address. The first sign-in call answers 401 CM-ERRORS-MEMBERSHIP-USERS-055 (meta.method = EmailCode, meta.sentTo); the second sends the same password plus meta.signInCode. Needs an e-mail integration. A login with no e-mail address is not asked. Default false.")
+    open var requireSignInEmailCode:Boolean? = null
 
     /**
     * Setting = 'UserVerificationCallback': your app's "confirm your e-mail" page (https://…, http only for localhost); the link is it + #token=…, and the page confirms the token. Empty = the admin portal page.
@@ -7513,10 +7527,10 @@ open class InvokeCodeFunction : CodeMashRequestBase(), IReturn<InvokeCodeFunctio
     open var invocationType:CodeInvocationType? = null
 
     /**
-    * The service user the function acts as (usr_…); omitted = you.
+    * The service user the function acts as (usr_…); omitted = you. An AI service user (aisu_…) cannot be run as: an AI caller passes a service user of the project.
     */
     @DataMember
-    @ApiMember(Description="The service user the function acts as (usr_…); omitted = you.")
+    @ApiMember(Description="The service user the function acts as (usr_…); omitted = you. An AI service user (aisu_…) cannot be run as: an AI caller passes a service user of the project.")
     open var runAsUserId:String? = null
 
     /**
@@ -14316,6 +14330,7 @@ open class GetSchedulerTasksResponse : ResponseBase()
 open class GetSchedulerTaskRunsResponse : ResponseBase()
 {
     open var logsEnabled:Boolean? = null
+    open var storageWarning:String? = null
     open var runs:ArrayList<SchedulerTaskRunDto> = ArrayList<SchedulerTaskRunDto>()
 }
 
@@ -20558,6 +20573,9 @@ open class MembershipAuthorizationViewDto
 
     @DataMember
     open var requireEmailVerification:Boolean? = null
+
+    @DataMember
+    open var requireSignInEmailCode:Boolean? = null
 }
 
 @DataContract
@@ -23248,6 +23266,9 @@ open class SupportCaseListProjection : IHasViewId
     open var projectId:String? = null
 
     @DataMember
+    open var reporterId:String? = null
+
+    @DataMember
     open var kind:SupportCaseKind? = null
 
     @DataMember
@@ -25250,6 +25271,9 @@ open class AuthenticationFlowSummaryDto
 
     @DataMember
     open var requireEmailVerification:Boolean? = null
+
+    @DataMember
+    open var requireSignInEmailCode:Boolean? = null
 }
 
 @DataContract
