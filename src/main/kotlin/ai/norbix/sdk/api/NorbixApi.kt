@@ -8,6 +8,7 @@ import ai.norbix.sdk.core.TransportConfig
 import ai.norbix.sdk.core.composeRegionalUrl
 import ai.norbix.sdk.core.projectApiBaseUrl
 import ai.norbix.sdk.core.projectHostLabel
+import ai.norbix.sdk.core.withSignInCode
 
 /**
  * Top-level client for the Norbix **API** plane (project-scoped data).
@@ -116,17 +117,27 @@ class NorbixApi(
      * Username/password login. On success the bearer token is stored on the
      * client. `credentials.rememberMe` (default `false`) asks for a 30-day
      * session instead of 12 hours.
+     *
+     * A project that asks for an e-mailed code after the password answers the
+     * first call with [ai.norbix.sdk.core.NorbixSignInCodeError]
+     * (`kind = CODE_NEEDED`, `sentTo`): nobody is signed in yet. Call again
+     * with the same user name and password plus `credentials.signInCode`. The
+     * same call without a code sends a new one. The client never keeps the
+     * password.
      */
     fun login(credentials: LoginCredentials): Map<String, Any?> {
         @Suppress("UNCHECKED_CAST")
         val res = transport.send(
             path = "/auth",
             method = "POST",
-            request = mapOf(
-                "userName" to credentials.userName,
-                "password" to credentials.password,
-                "provider" to credentials.provider,
-                "rememberMe" to credentials.rememberMe,
+            request = withSignInCode(
+                mapOf(
+                    "userName" to credentials.userName,
+                    "password" to credentials.password,
+                    "provider" to credentials.provider,
+                    "rememberMe" to credentials.rememberMe,
+                ),
+                credentials.signInCode,
             ),
             scope = Scope.UNAUTHENTICATED,
         ) as? Map<String, Any?> ?: emptyMap()

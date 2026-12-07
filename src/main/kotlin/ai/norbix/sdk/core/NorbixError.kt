@@ -25,6 +25,53 @@ fun isEmailNotVerifiedError(error: Throwable?): Boolean {
     return norbix.errors.any { it.errorCode == EMAIL_NOT_VERIFIED_ERROR_CODE }
 }
 
+/**
+ * The answers of the second sign-in step of a project that asks for an
+ * e-mailed code after the password (project setting `RequireSignInEmailCode`).
+ * All are HTTP 401 on the password sign-in; see [NorbixSignInCodeError].
+ */
+const val SIGN_IN_CODE_NEEDED_ERROR_CODE: String = "CM-ERRORS-MEMBERSHIP-USERS-055"
+const val SIGN_IN_CODE_WRONG_ERROR_CODE: String = "CM-ERRORS-MEMBERSHIP-USERS-056"
+const val SIGN_IN_CODE_LOCKED_ERROR_CODE: String = "CM-ERRORS-MEMBERSHIP-USERS-057"
+const val SIGN_IN_CODE_TOO_MANY_ERROR_CODE: String = "CM-ERRORS-MEMBERSHIP-USERS-058"
+const val SIGN_IN_CODE_CANNOT_SEND_ERROR_CODE: String = "CM-ERRORS-MEMBERSHIP-USERS-059"
+
+/** What the second sign-in step said. [errorCode] is the gateway's code for it. */
+enum class SignInCodeKind(val errorCode: String) {
+    /**
+     * The password was right, a 6-digit code was e-mailed, nobody is signed
+     * in yet. Ask for the code and send the same user name and password again
+     * with `signInCode`. The same request without a code sends a new one (not
+     * within 30 seconds of the last).
+     */
+    CODE_NEEDED(SIGN_IN_CODE_NEEDED_ERROR_CODE),
+
+    /** The code is wrong, used or older than 10 minutes. Let the user type again. */
+    WRONG_CODE(SIGN_IN_CODE_WRONG_ERROR_CODE),
+
+    /** Five wrong codes: code sign-in is locked for 30 minutes. */
+    LOCKED(SIGN_IN_CODE_LOCKED_ERROR_CODE),
+
+    /** Five codes were sent within 30 minutes; wait before asking for another. */
+    TOO_MANY_CODES(SIGN_IN_CODE_TOO_MANY_ERROR_CODE),
+
+    /** The project cannot send the e-mail right now. */
+    CANNOT_SEND(SIGN_IN_CODE_CANNOT_SEND_ERROR_CODE),
+    ;
+
+    companion object {
+        /** The kind a gateway code names, or `null` for any other code. */
+        @JvmStatic
+        fun of(errorCode: String?): SignInCodeKind? = entries.firstOrNull { it.errorCode == errorCode }
+    }
+}
+
+/**
+ * `true` when [error] is an answer of the second sign-in step
+ * ([NorbixSignInCodeError]). Kotlin can also write `error is NorbixSignInCodeError`.
+ */
+fun isSignInCodeError(error: Throwable?): Boolean = error is NorbixSignInCodeError
+
 /** One error inside the gateway's `responseStatus.errors` list. */
 data class NorbixErrorItem(
     /** The gateway's own code, e.g. `CM-ERRORS-FILES-016`. */
@@ -37,7 +84,7 @@ data class NorbixErrorItem(
     val context: Map<String, Any?> = emptyMap(),
 )
 
-class NorbixError @JvmOverloads constructor(
+open class NorbixError @JvmOverloads constructor(
     val code: String = "NORBIX_ERROR",
     val status: Int = 0,
     override val message: String,
@@ -98,6 +145,33 @@ class NorbixError @JvmOverloads constructor(
             val code = first?.errorCode
                 ?: text(source["errorCode"])
                 ?: "HTTP_$status"
+
+            // The second sign-in step (an e-mailed code after the password)
+            // answers 401 with one of five codes: a typed error, still a NorbixError.
+            val kind = if (status == 401) {
+                (listOf(code) + items.map { it.errorCode }).firstNotNullOfOrNull { SignInCodeKind.of(it) }
+            } else {
+                null
+            }
+            if (kind != null) {
+                // `method` / `sentTo` travel in `responseStatus.meta`; an
+                // error's own `context` is read too, the top level wins.
+                @Suppress("UNCHECKED_CAST")
+                val top = source["meta"] as? Map<String, Any?> ?: emptyMap()
+                val meta = (items.firstOrNull { it.context.isNotEmpty() }?.context ?: emptyMap()) + top
+                return NorbixSignInCodeError(
+                    kind = kind,
+                    method = text(meta["method"]),
+                    sentTo = text(meta["sentTo"]),
+                    code = code,
+                    status = status,
+                    message = message,
+                    details = parsed,
+                    errors = items,
+                    body = raw ?: parsed,
+                    retryAfterSeconds = retryAfterSeconds,
+                )
+            }
 
             return NorbixError(
                 code = code,
@@ -182,3 +256,37 @@ class NorbixError @JvmOverloads constructor(
             (value as? String)?.takeIf { it.isNotEmpty() }
     }
 }
+
+/**
+ * A password sign-in (`api.login`, `api.auth.authenticate`) stopped at the
+ * second step: the project asks for an e-mailed 6-digit code after the
+ * password. It is still a [NorbixError] (HTTP 401), so older `catch` blocks
+ * keep working; [kind] says which answer it is. For
+ * [SignInCodeKind.CODE_NEEDED], [method] is how the code travels (`EmailCode`)
+ * and [sentTo] is the masked address (`to•••@example.com`) to show the user.
+ *
+ * The SDK never keeps the password: the app holds it in memory until the code
+ * is typed, then sends the same user name and password again with the code.
+ */
+class NorbixSignInCodeError @JvmOverloads constructor(
+    val kind: SignInCodeKind,
+    /** How the code travels. `EmailCode` today. Set for [SignInCodeKind.CODE_NEEDED]. */
+    val method: String? = null,
+    /** The masked address the code went to. Set for [SignInCodeKind.CODE_NEEDED]. */
+    val sentTo: String? = null,
+    code: String = kind.errorCode,
+    status: Int = 401,
+    message: String,
+    details: Map<String, Any?> = emptyMap(),
+    errors: List<NorbixErrorItem> = emptyList(),
+    body: Any? = null,
+    retryAfterSeconds: Int? = null,
+) : NorbixError(
+    code = code,
+    status = status,
+    message = message,
+    details = details,
+    errors = errors,
+    body = body,
+    retryAfterSeconds = retryAfterSeconds,
+)
