@@ -4,18 +4,38 @@ import ai.norbix.sdk.core.Scope
 import ai.norbix.sdk.core.Transport
 
 /**
- * Code workflows on the data plane (gateway contract `Code.Workflows.md` §7):
- * a project user lists the runs that wait for them and answers a waiting
- * step, or opens / uses a one-click resume link.
+ * The Code module on the data plane: a project user calls a marketplace
+ * function directly (gateway contract `Code.Marketplace.md` §8, §10.8) and —
+ * Code workflows (`Code.Workflows.md` §7) — lists the runs that wait for them
+ * and answers a waiting step, or opens / uses a one-click resume link.
  *
  * Beta: Workflows are in beta; bugs may occur.
  *
- * Request and response shapes: `GetCodeWorkflowWaitingRuns`,
+ * Request and response shapes: `InvokeMarketplaceFunction`,
+ * `InvokeMarketplaceFunctionResponse`, `GetCodeWorkflowWaitingRuns`,
  * `ResumeCodeWorkflowRun`, `OpenCodeWorkflowResumeLink`,
  * `UseCodeWorkflowResumeLink`, `WorkflowRunsResponse`, `WorkflowRunResponse`,
  * `CodeWorkflowResumeLinkResponse` in `references/api.dtos.kt`.
  */
 class CodeModule(private val transport: Transport) {
+    /**
+     * `POST /{version}/code/marketplace/functions/{FunctionViewId}/invoke` —
+     * call an installed marketplace function by its id and get its answer in
+     * the same request: `functionViewId` (path, `func_…`), `payload` (body —
+     * the function's inputs, e.g. `mapOf("text" to "house", "target" to "lt")`
+     * for Google Translate). Answer: `isSuccess`, `output`, `vendorRequestId`.
+     * The signed-in user needs `marketplace:execute` on the function or its
+     * connection (e.g. the connection's "Functions only" package). Over a
+     * per-user limit it throws [ai.norbix.sdk.core.NorbixError] with `status`
+     * 429, `code` `CM-ERRORS-MARKETPLACE-055` and `retryAfterSeconds`.
+     */
+    fun invokeMarketplaceFunction(request: Map<String, Any?> = emptyMap()): Any? = transport.send(
+        path = "/{version}/code/marketplace/functions/{FunctionViewId}/invoke",
+        method = "POST",
+        request = request,
+        scope = Scope.PROJECT,
+    )
+
     /**
      * Beta: `GET /{version}/code/workflows/runs` — runs across workflows
      * (waiting by default): `status?`, `waitingKind?`, `assignee?` (`me` or
