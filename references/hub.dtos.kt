@@ -13463,6 +13463,9 @@ open class TestEmailIntegrationResponse : ResponseBase()
 {
     @DataMember
     open var items:IReadOnlyList<IntegrationTestResultItemDto>? = null
+
+    @DataMember
+    open var campaignId:String? = null
 }
 
 open class GetEmailFooterResponse : ResponseBase()
@@ -23002,6 +23005,9 @@ open class EmailCampaignDto : CampaignDto()
     open var attachmentFileIds:ArrayList<String>? = null
 
     @DataMember
+    open var testOfIntegrationId:String? = null
+
+    @DataMember
     open var templateIsSystem:Boolean? = null
 }
 
@@ -23034,6 +23040,9 @@ open class EmailCampaignListProjection
 
     @DataMember
     open var outcome:CampaignOutcomeDto? = null
+
+    @DataMember
+    open var testOfIntegrationId:String? = null
 }
 
 @DataContract
