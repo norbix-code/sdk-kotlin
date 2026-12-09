@@ -6,11 +6,13 @@ import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 /**
- * `api.code` — the four Workflows Beta routes a project user calls on the data
+ * `api.code` — a marketplace function called directly (Code.Marketplace.md §8,
+ * §10.8) and the four Workflows Beta routes a project user calls on the data
  * plane (Code.Workflows.md §7), one test per method, against a throw-away
  * local server. Never a real gateway. The two signed resume-link routes are
  * also sent with no credentials at all.
@@ -25,10 +27,14 @@ class CodeModuleTest {
         var query: String? = null
         var body: String? = null
         var auth: String? = null
+        var calls = 0
     }
 
     private fun withServer(
         bearerToken: String? = "token",
+        status: Int = 200,
+        answer: String = "{}",
+        headers: Map<String, String> = emptyMap(),
         block: (NorbixApi, Recorder) -> Unit,
     ) {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -39,9 +45,11 @@ class CodeModuleTest {
             rec.query = ex.requestURI.query
             rec.body = ex.requestBody.readAllBytes().toString(Charsets.UTF_8)
             rec.auth = ex.requestHeaders.getFirst("Authorization")
-            val bytes = "{}".toByteArray()
+            rec.calls++
+            val bytes = answer.toByteArray()
             ex.responseHeaders.add("Content-Type", "application/json")
-            ex.sendResponseHeaders(200, bytes.size.toLong())
+            headers.forEach { (k, v) -> ex.responseHeaders.add(k, v) }
+            ex.sendResponseHeaders(status, bytes.size.toLong())
             ex.responseBody.use { it.write(bytes) }
         }
         server.start()
@@ -56,6 +64,44 @@ class CodeModuleTest {
     @Test
     fun moduleSurface() {
         assertNotNull(NorbixApi(projectId = "proj", bearerToken = "token").code)
+    }
+
+    @Test
+    fun invokeMarketplaceFunction() = withServer(
+        answer = """{"isSuccess":true,"output":{"translatedText":"namas","detectedSourceLanguage":"en","sourceLanguage":"en","targetLanguage":"lt"}}""",
+    ) { api, rec ->
+        val answer = api.code.invokeMarketplaceFunction(
+            mapOf("functionViewId" to "func_4wfmGwMTHP1hZwdfy1NQDe", "payload" to mapOf("text" to "house", "target" to "lt", "fallbackTarget" to "en")),
+        )
+        assertEquals("POST", rec.method)
+        assertEquals("/v3/code/marketplace/functions/func_4wfmGwMTHP1hZwdfy1NQDe/invoke", rec.path)
+        assertNull(rec.query)
+        assertEquals(
+            gson.toJsonTree(mapOf("payload" to mapOf("text" to "house", "target" to "lt", "fallbackTarget" to "en"))),
+            gson.fromJson(rec.body, JsonElement::class.java),
+        )
+        assertEquals("Bearer token", rec.auth)
+        assertEquals(
+            gson.toJsonTree(mapOf("translatedText" to "namas", "detectedSourceLanguage" to "en", "sourceLanguage" to "en", "targetLanguage" to "lt")),
+            gson.toJsonTree((answer as Map<*, *>)["output"]),
+        )
+    }
+
+    /** Over the user's limit: one request (a POST is not resent), and the error says which code and when to try again. */
+    @Test
+    fun invokeMarketplaceFunctionOverTheLimit() = withServer(
+        status = 429,
+        answer = """{"isSuccess":false,"output":{"reason":"limit"},"responseStatus":{"errorCode":"CM-ERRORS-MARKETPLACE-055","message":"One user may call this function 30 times a minute, and that is used up. Try again in 41 seconds.","errors":[{"errorCode":"CM-ERRORS-MARKETPLACE-055","message":"One user may call this function 30 times a minute, and that is used up. Try again in 41 seconds.","context":{"Limit":"perMinute","Max":"30","RetryAfterSeconds":"41"}}]}}""",
+        headers = mapOf("Retry-After" to "41"),
+    ) { api, rec ->
+        val error = assertFailsWith<ai.norbix.sdk.core.NorbixError> {
+            api.code.invokeMarketplaceFunction(mapOf("functionViewId" to "func_1", "payload" to mapOf("text" to "house", "target" to "lt")))
+        }
+        assertEquals(429, error.status)
+        assertEquals("CM-ERRORS-MARKETPLACE-055", error.code)
+        assertEquals(41, error.retryAfterSeconds)
+        assertEquals("perMinute", error.errors.first().context?.get("Limit")?.toString())
+        assertEquals(1, rec.calls)
     }
 
     @Test
