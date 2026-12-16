@@ -8,9 +8,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 /**
- * `hub.code` — the 29 marketplace routes of the gateway contract
+ * `hub.code` — the 31 marketplace routes of the gateway contract
  * (Code.Marketplace.md §14; 24 = the MCP tool catalog; 25–27 = connection access;
- * 28 = OAuth sign-in start, 30 = OAuth sign-out — 29, the callback, is not in the metadata), one test per method, against a throw-away local
+ * 28 = OAuth sign-in start, 30 = OAuth sign-out — 29, the callback, is not in the metadata;
+ * 31 = categories, 32 = discover, campaign feat/composio), one test per method, against a throw-away local
  * server. Never a real gateway. Each test checks the verb, the resolved path,
  * and where the parameters go (query for GET / DELETE, JSON body for POST / PUT).
  */
@@ -366,5 +367,61 @@ class CodeMarketplaceModuleTest {
         assertEquals("functionId=func_1p4R3gTobGZpD6fXvHT4rd&limit=50", rec.query)
         assertEquals("", rec.body)
         assertEquals("Bearer token", rec.auth)
+    }
+
+    /** Route 31 (campaign feat/composio): the category list, no parameters. */
+    @Test
+    fun getMarketplaceCategories() = withServer { hub, rec ->
+        hub.code.getMarketplaceCategories()
+        assertEquals("GET", rec.method)
+        assertEquals("/v3/code/marketplace/categories", rec.path)
+        assertEquals(null, rec.query)
+        assertEquals("", rec.body)
+        assertEquals("Bearer token", rec.auth)
+    }
+
+    /** Route 32 (campaign feat/composio): one category, a page size and the token of the previous page go in the query. */
+    @Test
+    fun discoverMarketplace() = withServer { hub, rec ->
+        hub.code.discoverMarketplace(mapOf("category" to "email", "pageSize" to 20, "startingAfter" to "tok_page_2"))
+        assertEquals("GET", rec.method)
+        assertEquals("/v3/code/marketplace/discover", rec.path)
+        assertEquals("category=email&pageSize=20&startingAfter=tok_page_2", rec.query)
+        assertEquals("", rec.body)
+        assertEquals("Bearer token", rec.auth)
+    }
+
+    @Test
+    fun discoverMarketplaceByVendor() = withServer { hub, rec ->
+        hub.code.discoverMarketplace(mapOf("vendor" to "hubspot"))
+        assertEquals("/v3/code/marketplace/discover", rec.path)
+        assertEquals("vendor=hubspot", rec.query)
+    }
+
+    /** Browse filter by listing source (Norbix, Mcp, Composio). */
+    @Test
+    fun getMarketplaceListingsBySource() = withServer { hub, rec ->
+        hub.code.getMarketplaceListings(mapOf("sources" to listOf("Composio")))
+        assertEquals("/v3/code/marketplace/listings", rec.path)
+        assertEquals("sources=Composio", rec.query)
+    }
+
+    /** Catalog paging of a Composio connection: pageSize, startingAfter, prefix in the query. */
+    @Test
+    fun getMarketplaceFunctionCatalogPaged() = withServer { hub, rec ->
+        hub.code.getMarketplaceFunctionCatalog(mapOf("integrationViewId" to "int_6Qp1dW2kRm8NsT4vYc0Hb", "pageSize" to 25, "startingAfter" to "GMAIL_A", "prefix" to "GMAIL_"))
+        assertEquals("GET", rec.method)
+        assertEquals("/v3/code/marketplace/integrations/int_6Qp1dW2kRm8NsT4vYc0Hb/catalog", rec.path)
+        assertEquals("pageSize=25&startingAfter=GMAIL_A&prefix=GMAIL_", rec.query)
+    }
+
+    /** Enable a Composio listing with a new key: composioApiKey and composioIntegrationName go in the JSON body. */
+    @Test
+    fun saveMarketplaceIntegrationWithComposioKey() = withServer { hub, rec ->
+        val req = mapOf("integration" to mapOf("listingViewId" to "ml_composio_gmail_v1"), "composioApiKey" to "placeholder-not-a-key", "composioIntegrationName" to "Composio")
+        hub.code.saveMarketplaceIntegration(req)
+        assertEquals("POST", rec.method)
+        assertEquals("/v3/code/marketplace/integrations", rec.path)
+        assertEquals(gson.toJsonTree(req), gson.fromJson(rec.body, com.google.gson.JsonElement::class.java))
     }
 }

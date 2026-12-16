@@ -42,6 +42,8 @@
 | `setMarketplaceIntegrationTokenMappings` | `PUT` | `/{version}/code/marketplace/integrations/{IntegrationViewId}/token-mappings` | `project` |
 | `getMarketplaceFunctionCatalog` | `GET` | `/{version}/code/marketplace/integrations/{IntegrationViewId}/catalog` | `project` |
 | `getMarketplaceFunctionRuns` | `GET` | `/{version}/code/marketplace/functions/runs` | `project` |
+| `getMarketplaceCategories` | `GET` | `/{version}/code/marketplace/categories` | `project` |
+| `discoverMarketplace` | `GET` | `/{version}/code/marketplace/discover` | `project` |
 | `getCodeFunctions` | `GET` | `/{version}/code/functions` | `project` |
 | `getCodeFunctionQualifiers` | `GET` | `/{version}/code/functions/qualifiers` | `project` |
 | `invokeCodeFunction` | `POST` | `/{version}/code/functions/invoke` | `project` |
@@ -73,6 +75,36 @@
 | `cancelCodeWorkflowRun` | `POST` | `/{version}/code/workflows/runs/{RunId}/cancel` | `project` |
 | `openCodeWorkflowResumeLink` | `GET` | `/{version}/code/workflows/resume/{Token}` | `optional` |
 | `useCodeWorkflowResumeLink` | `POST` | `/{version}/code/workflows/resume/{Token}` | `optional` |
+
+## Composio listings and discovery
+
+Every Composio toolkit is a Code Marketplace listing (`source` = `Composio`,
+`sourceRef` = `toolkit`, `version`, `toolsCount`; transport `Composio`). Its tools
+are functions you add to a connection; you bring your own Composio key.
+
+- `getMarketplaceCategories()` — the category keys with listing counts
+  (`totalListings`, `categories[]`).
+- `discoverMarketplace` — exactly one of `category` or `vendor`, plus `pageSize`
+  and `startingAfter` (the token from the previous page). Answers `ready` (can
+  run now), `onConnection` (connected, add a function), `notConnected`
+  (enable first), `hasMore` and `startingAfter`.
+- `getMarketplaceListings(mapOf("sources" to listOf("Composio")))` filters the
+  browse by source (`Norbix`, `Mcp`, `Composio`).
+- `getMarketplaceFunctionCatalog` of a Composio connection pages with
+  `pageSize`, `startingAfter` and `prefix` and answers `hasMore`.
+- Enable with a new key: `saveMarketplaceIntegration` takes `composioApiKey`
+  (write-only, never read back) and `composioIntegrationName`; the Code
+  integration provider `Composio` holds the key.
+
+```kotlin
+val categories = hub.code.getMarketplaceCategories()
+val email = hub.code.discoverMarketplace(mapOf("category" to "email", "pageSize" to 20))
+hub.code.saveMarketplaceIntegration(mapOf(
+    "integration" to mapOf("listingViewId" to "ml_composio_gmail_v1"),
+    "composioApiKey" to System.getenv("COMPOSIO_API_KEY"), // never hard-code the key
+    "composioIntegrationName" to "Composio",
+))
+```
 
 ## Marketplace function runs
 
