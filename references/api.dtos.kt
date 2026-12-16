@@ -1,5 +1,5 @@
 /* Options:
-Date: 2026-12-07 19:18:07
+Date: 2026-12-16 00:10:20
 Version: 10.20
 Tip: To override a DTO option, remove "//" prefix before updating
 BaseUrl: http://localhost:5002
@@ -343,10 +343,10 @@ open class BlockUserRequest : CodeMashRequestBase(), IReturn<EmptyResponse>
     open var id:String? = null
 
     /**
-    * Database integration id. Optional — defaults to the request environment's default integration.
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
     @DataMember
-    @ApiMember(Description="Database integration id. Optional — defaults to the request environment's default integration.")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = EmptyResponse::class.java }
     override fun getResponseType(): Any? = BlockUserRequest.responseType
@@ -506,10 +506,10 @@ open class DeleteUserRequest : CodeMashRequestBase(), IReturn<EmptyResponse>
     open var id:String? = null
 
     /**
-    * Database integration id. Optional — defaults to the request environment's default integration.
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
     @DataMember
-    @ApiMember(Description="Database integration id. Optional — defaults to the request environment's default integration.")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = EmptyResponse::class.java }
     override fun getResponseType(): Any? = DeleteUserRequest.responseType
@@ -531,10 +531,10 @@ open class GetUserRequest : CodeMashRequestBase(), IReturn<GetUserResponse>
     open var id:String? = null
 
     /**
-    * Database integration id. Optional — defaults to the request environment's default integration.
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
     @DataMember
-    @ApiMember(Description="Database integration id. Optional — defaults to the request environment's default integration.")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = GetUserResponse::class.java }
     override fun getResponseType(): Any? = GetUserRequest.responseType
@@ -549,10 +549,10 @@ open class GetUserRequest : CodeMashRequestBase(), IReturn<GetUserResponse>
 open class GetUsersRequest : CodeMashListPaginationRequestBase(), IReturn<GetUsersResponse>
 {
     /**
-    * Database integration id. Optional — defaults to the request environment's default integration.
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
     @DataMember
-    @ApiMember(Description="Database integration id. Optional — defaults to the request environment's default integration.")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
 
     /**
@@ -651,10 +651,10 @@ open class GetUserPreferencesRequest : CodeMashRequestBase(), IReturn<GetUserPre
     open var id:String? = null
 
     /**
-    * Database integration id. Optional — defaults to the project's default integration.
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
     @DataMember
-    @ApiMember(Description="Database integration id. Optional — defaults to the project's default integration.")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = GetUserPreferencesResponse::class.java }
     override fun getResponseType(): Any? = GetUserPreferencesRequest.responseType
@@ -733,10 +733,10 @@ open class InviteUserRequest : CodeMashRequestBase(), IReturn<EmptyResponse>
     open var roles:ArrayList<String>? = null
 
     /**
-    * Database integration id. Optional — defaults to the request environment's default integration.
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
     @DataMember
-    @ApiMember(Description="Database integration id. Optional — defaults to the request environment's default integration.")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = EmptyResponse::class.java }
     override fun getResponseType(): Any? = InviteUserRequest.responseType
@@ -865,6 +865,10 @@ open class MapAuthToUserRequest : CodeMashRequestBase(), IReturn<EmptyResponse>
 {
     open var userId:String? = null
     open var authId:String? = null
+    /**
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
+    */
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = EmptyResponse::class.java }
     override fun getResponseType(): Any? = MapAuthToUserRequest.responseType
@@ -886,10 +890,10 @@ open class AssignRolePermissionsRequest : CodeMashRequestBase(), IReturn<EmptyRe
     open var id:String? = null
 
     /**
-    * Database integration id. Optional — defaults to the request environment's default integration.
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
     @DataMember
-    @ApiMember(Description="Database integration id. Optional — defaults to the request environment's default integration.")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
 
     /**
@@ -925,10 +929,10 @@ open class SetContactRolesRequest : CodeMashRequestBase(), IReturn<EmptyResponse
     open var roles:ArrayList<String>? = null
 
     /**
-    * Database integration id. Optional — defaults to the request environment's default integration.
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
     @DataMember
-    @ApiMember(Description="Database integration id. Optional — defaults to the request environment's default integration.")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = EmptyResponse::class.java }
     override fun getResponseType(): Any? = SetContactRolesRequest.responseType
@@ -1141,10 +1145,10 @@ open class UnblockUserRequest : CodeMashRequestBase(), IReturn<EmptyResponse>
     open var id:String? = null
 
     /**
-    * Database integration id. Optional — defaults to the request environment's default integration.
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
     @DataMember
-    @ApiMember(Description="Database integration id. Optional — defaults to the request environment's default integration.")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = EmptyResponse::class.java }
     override fun getResponseType(): Any? = UnblockUserRequest.responseType
@@ -1222,10 +1226,10 @@ open class UpdateUserPreferencesRequest : CodeMashRequestBase(), IReturn<EmptyRe
     open var blockedTags:HashMap<String,HashSet<String>>? = null
 
     /**
-    * Database integration id. Optional — defaults to the project's default integration.
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
     @DataMember
-    @ApiMember(Description="Database integration id. Optional — defaults to the project's default integration.")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = EmptyResponse::class.java }
     override fun getResponseType(): Any? = UpdateUserPreferencesRequest.responseType
@@ -1247,10 +1251,10 @@ open class VerifyEmailAddressRequest : CodeMashRequestBase(), IReturn<EmailAddre
     open var token:String? = null
 
     /**
-    * Database integration id. Optional — defaults to the request environment's default integration.
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
     @DataMember
-    @ApiMember(Description="Database integration id. Optional — defaults to the request environment's default integration.")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = EmailAddressVerifiedResponse::class.java }
     override fun getResponseType(): Any? = VerifyEmailAddressRequest.responseType
@@ -1272,10 +1276,10 @@ open class ResendEmailAddressVerificationRequest : CodeMashRequestBase(), IRetur
     open var email:String? = null
 
     /**
-    * Database integration id. Optional — defaults to the request environment's default integration.
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
     @DataMember
-    @ApiMember(Description="Database integration id. Optional — defaults to the request environment's default integration.")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = PasskeyOkResponse::class.java }
     override fun getResponseType(): Any? = ResendEmailAddressVerificationRequest.responseType
@@ -1304,10 +1308,10 @@ open class ChangePasswordRequest : CodeMashRequestBase(), IReturn<CredentialChan
     open var newPassword:String? = null
 
     /**
-    * Database integration id. Optional — defaults to the request environment's default integration.
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
     @DataMember
-    @ApiMember(Description="Database integration id. Optional — defaults to the request environment's default integration.")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = CredentialChangedResponse::class.java }
     override fun getResponseType(): Any? = ChangePasswordRequest.responseType
@@ -1354,10 +1358,10 @@ open class ConfirmPasswordResetRequest : CodeMashRequestBase(), IReturn<Credenti
     open var newPassword:String? = null
 
     /**
-    * Database integration id. Optional — defaults to the request environment's default integration.
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
     @DataMember
-    @ApiMember(Description="Database integration id. Optional — defaults to the request environment's default integration.")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = CredentialChangedResponse::class.java }
     override fun getResponseType(): Any? = ConfirmPasswordResetRequest.responseType
@@ -1644,7 +1648,11 @@ open class FindMergedTermTreeRequest : CodeMashRequestBase(), IReturn<FindMerged
     @ApiMember(Description="The taxonomy: its name (slug or title; URL-encode spaces) or its id (txn_…).", IsRequired=true)
     open var taxonomyName:String? = null
 
+    /**
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
+    */
     @DataMember
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = FindMergedTermTreeResponse::class.java }
     override fun getResponseType(): Any? = FindMergedTermTreeRequest.responseType
@@ -1668,7 +1676,11 @@ open class FindTaxonomyTreeRequest : CodeMashRequestBase(), IReturn<FindTaxonomy
     @DataMember
     open var includeTerms:Boolean? = null
 
+    /**
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
+    */
     @DataMember
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = FindTaxonomyTreeResponse::class.java }
     override fun getResponseType(): Any? = FindTaxonomyTreeRequest.responseType
@@ -1696,7 +1708,11 @@ open class FindTermsRequest : CodeMashListPaginationRequestBase(), IReturn<FindT
     @ApiMember(Description="The taxonomy: its name (slug or title; URL-encode spaces) or its id (txn_…).", IsRequired=true)
     open var taxonomyName:String? = null
 
+    /**
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
+    */
     @DataMember
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
 
     @DataMember
@@ -1736,7 +1752,11 @@ open class FindTermsChildrenRequest : CodeMashListPaginationRequestBase(), IRetu
     @DataMember
     open var parentId:String? = null
 
+    /**
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
+    */
     @DataMember
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
 
     @DataMember
@@ -1776,7 +1796,11 @@ open class FindTermTreeRequest : CodeMashRequestBase(), IReturn<FindTermTreeResp
     @DataMember
     open var depth:Int? = null
 
+    /**
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
+    */
     @DataMember
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = FindTermTreeResponse::class.java }
     override fun getResponseType(): Any? = FindTermTreeRequest.responseType
@@ -1821,7 +1845,11 @@ open class AggregateRequest : CodeMashRequestBase(), IReturn<AggregateResponse>
     @DataMember
     open var collectionName:String? = null
 
+    /**
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
+    */
     @DataMember
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
 
     @DataMember
@@ -1844,7 +1872,11 @@ open class ChangeResponsibilityRequest : CodeMashRequestBase(), IReturn<EmptyRes
     @DataMember
     open var id:String? = null
 
+    /**
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
+    */
     @DataMember
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
 
     @DataMember
@@ -1864,7 +1896,11 @@ open class CountRequest : CodeMashRequestBase(), IReturn<CountResponse>
     @DataMember
     open var collectionName:String? = null
 
+    /**
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
+    */
     @DataMember
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
 
     @DataMember
@@ -1887,7 +1923,11 @@ open class DeleteManyRequest : CodeMashRequestBase(), IReturn<EmptyResponse>
     @DataMember
     open var collectionName:String? = null
 
+    /**
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
+    */
     @DataMember
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
 
     @DataMember
@@ -1913,7 +1953,11 @@ open class DeleteOneRequest : CodeMashRequestBase(), IReturn<EmptyResponse>
     @DataMember
     open var id:String? = null
 
+    /**
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
+    */
     @DataMember
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = EmptyResponse::class.java }
     override fun getResponseType(): Any? = DeleteOneRequest.responseType
@@ -1930,7 +1974,11 @@ open class DistinctRequest : CodeMashRequestBase(), IReturn<DistinctResponse>
     @DataMember
     open var collectionName:String? = null
 
+    /**
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
+    */
     @DataMember
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
 
     @DataMember
@@ -1959,7 +2007,11 @@ open class ExecuteAggregateRequest : CodeMashRequestBase(), IReturn<ExecuteAggre
     @DataMember
     open var aggregateId:String? = null
 
+    /**
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
+    */
     @DataMember
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
 
     @DataMember
@@ -1979,7 +2031,11 @@ open class FindRequest : CodeMashListPaginationRequestBase(), IReturn<FindRespon
     @DataMember
     open var collectionName:String? = null
 
+    /**
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
+    */
     @DataMember
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
 
     @DataMember
@@ -2020,7 +2076,11 @@ open class FindOneRequest : CodeMashRequestBase(), IReturn<FindOneResponse>
     @DataMember
     open var id:String? = null
 
+    /**
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
+    */
     @DataMember
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
 
     @DataMember
@@ -2043,7 +2103,11 @@ open class FindOwnRequest : CodeMashListPaginationRequestBase(), IReturn<FindRes
     @DataMember
     open var collectionName:String? = null
 
+    /**
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
+    */
     @DataMember
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
 
     @DataMember
@@ -2079,7 +2143,11 @@ open class InsertManyRequest : CodeMashRequestBase(), IReturn<EmptyResponse>
     @DataMember
     open var collectionName:String? = null
 
+    /**
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
+    */
     @DataMember
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
 
     @DataMember
@@ -2099,7 +2167,11 @@ open class InsertOneRequest : CodeMashRequestBase(), IReturn<IdResponse>
     @DataMember
     open var collectionName:String? = null
 
+    /**
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
+    */
     @DataMember
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
 
     @DataMember
@@ -2122,7 +2194,11 @@ open class ReplaceOneRequest : CodeMashRequestBase(), IReturn<EmptyResponse>
     @DataMember
     open var id:String? = null
 
+    /**
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
+    */
     @DataMember
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
 
     @DataMember
@@ -2142,7 +2218,11 @@ open class UpdateManyRequest : CodeMashRequestBase(), IReturn<EmptyResponse>
     @DataMember
     open var collectionName:String? = null
 
+    /**
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
+    */
     @DataMember
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
 
     @DataMember
@@ -2174,7 +2254,11 @@ open class UpdateOneRequest : CodeMashRequestBase(), IReturn<EmptyResponse>
     @DataMember
     open var id:String? = null
 
+    /**
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
+    */
     @DataMember
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
 
     @DataMember
@@ -2328,6 +2412,23 @@ open class GetFileByIdRequest : CodeMashRequestBase(), IReturn<GetFileByIdRespon
     open var id:String? = null
     companion object { private val responseType = GetFileByIdResponse::class.java }
     override fun getResponseType(): Any? = GetFileByIdRequest.responseType
+}
+
+/**
+* Files
+*/
+@Route(Path="/{version}/files/{filesIntegrationId}/by-id/{id}/copies", Verbs="GET")
+@Api(Description="Files")
+@DataContract
+open class GetFileCopiesRequest : CodeMashRequestBase(), IReturn<GetFileCopiesResponse>
+{
+    @DataMember
+    open var filesIntegrationId:String? = null
+
+    @DataMember
+    open var id:String? = null
+    companion object { private val responseType = GetFileCopiesResponse::class.java }
+    override fun getResponseType(): Any? = GetFileCopiesRequest.responseType
 }
 
 /**
@@ -3265,9 +3366,9 @@ open class GetUserAiPlan : CodeMashRequestBase(), IReturn<GetUserAiPlanResponse>
     open var userId:String? = null
 
     /**
-    * Database integration id. Optional — defaults to the request environment's default integration.
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
-    @ApiMember(Description="Database integration id. Optional — defaults to the request environment's default integration.")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = GetUserAiPlanResponse::class.java }
     override fun getResponseType(): Any? = GetUserAiPlan.responseType
@@ -3870,7 +3971,12 @@ open class CreateCollectionImport : CodeMashRequestBase(), IReturn<IdResponse>
     @ApiMember(Description="The target collection (schema) name.", IsRequired=true)
     open var collectionName:String? = null
 
+    /**
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
+    */
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
+
     /**
     * The CSV delimiter used at upload time.
     */
@@ -3900,6 +4006,10 @@ open class DeleteCollectionImportRequest : CodeMashRequestBase(), IReturn<EmptyR
     @ApiMember(Description="The import id (imp_…).", IsRequired=true)
     open var id:String? = null
 
+    /**
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
+    */
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = EmptyResponse::class.java }
     override fun getResponseType(): Any? = DeleteCollectionImportRequest.responseType
@@ -3918,6 +4028,10 @@ open class GetCollectionImport : CodeMashRequestBase(), IReturn<GetCollectionImp
     @ApiMember(Description="The import id (imp_…).", IsRequired=true)
     open var id:String? = null
 
+    /**
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
+    */
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = GetCollectionImportResponse::class.java }
     override fun getResponseType(): Any? = GetCollectionImport.responseType
@@ -3930,6 +4044,10 @@ open class GetCollectionImport : CodeMashRequestBase(), IReturn<GetCollectionImp
 @Api(Description="Database")
 open class GetCollectionImports : CodeMashListPaginationRequestBase(), IReturn<GetCollectionImportsResponse>
 {
+    /**
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
+    */
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = GetCollectionImportsResponse::class.java }
     override fun getResponseType(): Any? = GetCollectionImports.responseType
@@ -3991,7 +4109,11 @@ open class CreateEmailCampaignRequest : CodeMashRequestBase(), IReturn<IdRespons
     @DataMember
     open var campaign:EmailCampaignRequest? = null
 
+    /**
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
+    */
     @DataMember
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
 
     /**
@@ -4015,7 +4137,11 @@ open class DeleteEmailCampaignRequest : CodeMashRequestBase(), IReturn<EmptyResp
     @DataMember
     open var id:String? = null
 
+    /**
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
+    */
     @DataMember
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = EmptyResponse::class.java }
     override fun getResponseType(): Any? = DeleteEmailCampaignRequest.responseType
@@ -4035,9 +4161,9 @@ open class GetEmailCampaign : CodeMashRequestBase(), IReturn<GetEmailCampaignRes
     open var id:String? = null
 
     /**
-    * Optional. Omit to use the project default database integration (resolved per environment).
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
-    @ApiMember(Description="Optional. Omit to use the project default database integration (resolved per environment).")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = GetEmailCampaignResponse::class.java }
     override fun getResponseType(): Any? = GetEmailCampaign.responseType
@@ -4051,9 +4177,9 @@ open class GetEmailCampaign : CodeMashRequestBase(), IReturn<GetEmailCampaignRes
 open class GetEmailCampaigns : CodeMashListPaginationRequestBase(), IReturn<GetEmailCampaignsResponse>
 {
     /**
-    * Optional. When omitted, the project's default database integration is used (resolved server-side from the project state).
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
-    @ApiMember(Description="Optional. When omitted, the project's default database integration is used (resolved server-side from the project state).")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
 
     /**
@@ -4103,9 +4229,9 @@ open class GetEmailCampaignBatches : CodeMashListPaginationRequestBase(), IRetur
     open var id:String? = null
 
     /**
-    * Optional. Omit to use the project default database integration (resolved per environment).
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
-    @ApiMember(Description="Optional. Omit to use the project default database integration (resolved per environment).")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
 
     /**
@@ -4149,9 +4275,9 @@ open class GetEmailCampaignBatchNotification : CodeMashListPaginationRequestBase
     open var notificationId:String? = null
 
     /**
-    * Optional. Omit to use the project default database integration (resolved per environment).
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
-    @ApiMember(Description="Optional. Omit to use the project default database integration (resolved per environment).")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = GetEmailCampaignBatchNotificationResponse::class.java }
     override fun getResponseType(): Any? = GetEmailCampaignBatchNotification.responseType
@@ -4177,9 +4303,9 @@ open class GetEmailCampaignBatchNotifications : CodeMashListPaginationRequestBas
     open var batchId:String? = null
 
     /**
-    * Optional. Omit to use the project default database integration (resolved per environment).
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
-    @ApiMember(Description="Optional. Omit to use the project default database integration (resolved per environment).")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = GetEmailCampaignBatchNotificationsResponse::class.java }
     override fun getResponseType(): Any? = GetEmailCampaignBatchNotifications.responseType
@@ -4199,9 +4325,9 @@ open class GetEmailCampaignStatistics : CodeMashRequestBase(), IReturn<GetEmailC
     open var id:String? = null
 
     /**
-    * Optional. Omit to use the project default database integration (resolved per environment).
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
-    @ApiMember(Description="Optional. Omit to use the project default database integration (resolved per environment).")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = GetEmailCampaignStatisticsResponse::class.java }
     override fun getResponseType(): Any? = GetEmailCampaignStatistics.responseType
@@ -4251,10 +4377,10 @@ open class RetryFailedEmailNotificationsRequest : CodeMashRequestBase(), IReturn
     open var id:String? = null
 
     /**
-    * Optional. Omit to use the project default database integration (resolved per environment).
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
     @DataMember
-    @ApiMember(Description="Optional. Omit to use the project default database integration (resolved per environment).")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
 
     /**
@@ -4304,10 +4430,10 @@ open class StopEmailCampaignRequest : CodeMashRequestBase(), IReturn<EmptyRespon
     open var id:String? = null
 
     /**
-    * Optional. Omit to use the project default database integration (resolved per environment).
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
     @DataMember
-    @ApiMember(Description="Optional. Omit to use the project default database integration (resolved per environment).")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = EmptyResponse::class.java }
     override fun getResponseType(): Any? = StopEmailCampaignRequest.responseType
@@ -4333,9 +4459,9 @@ open class GetEmailCampaignMessagesRequest : CodeMashListPaginationRequestBase()
     open var campaignBatchId:String? = null
 
     /**
-    * Optional. Omit to use the project default database integration (resolved per environment).
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
-    @ApiMember(Description="Optional. Omit to use the project default database integration (resolved per environment).")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = GetEmailCampaignMessagesResponse::class.java }
     override fun getResponseType(): Any? = GetEmailCampaignMessagesRequest.responseType
@@ -4357,10 +4483,10 @@ open class CreateSmsCampaignRequest : CodeMashRequestBase(), IReturn<IdResponse>
     open var templateId:String? = null
 
     /**
-    * Optional. Omit to use the project default database integration (resolved per environment).
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
     @DataMember
-    @ApiMember(Description="Optional. Omit to use the project default database integration (resolved per environment).")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
 
     /**
@@ -4442,9 +4568,9 @@ open class DeleteSmsCampaign : CodeMashRequestBase(), IReturn<EmptyResponse>
     open var id:String? = null
 
     /**
-    * Optional. Omit to use the project default database integration (resolved per environment).
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
-    @ApiMember(Description="Optional. Omit to use the project default database integration (resolved per environment).")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = EmptyResponse::class.java }
     override fun getResponseType(): Any? = DeleteSmsCampaign.responseType
@@ -4464,9 +4590,9 @@ open class GetSmsCampaign : CodeMashRequestBase(), IReturn<GetSmsCampaignRespons
     open var id:String? = null
 
     /**
-    * Optional. Omit to use the project default database integration (resolved per environment).
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
-    @ApiMember(Description="Optional. Omit to use the project default database integration (resolved per environment).")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = GetSmsCampaignResponse::class.java }
     override fun getResponseType(): Any? = GetSmsCampaign.responseType
@@ -4480,9 +4606,9 @@ open class GetSmsCampaign : CodeMashRequestBase(), IReturn<GetSmsCampaignRespons
 open class GetSmsCampaigns : CodeMashListPaginationRequestBase(), IReturn<GetSmsCampaignsResponse>
 {
     /**
-    * Optional. Omit to use the project default database integration (resolved per environment).
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
-    @ApiMember(Description="Optional. Omit to use the project default database integration (resolved per environment).")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
 
     /**
@@ -4526,9 +4652,9 @@ open class GetSmsCampaignBatches : CodeMashListPaginationRequestBase(), IReturn<
     open var id:String? = null
 
     /**
-    * Optional. Omit to use the project default database integration (resolved per environment).
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
-    @ApiMember(Description="Optional. Omit to use the project default database integration (resolved per environment).")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = GetSmsCampaignBatchesResponse::class.java }
     override fun getResponseType(): Any? = GetSmsCampaignBatches.responseType
@@ -4560,9 +4686,9 @@ open class GetSmsCampaignBatchNotification : CodeMashListPaginationRequestBase()
     open var notificationId:String? = null
 
     /**
-    * Optional. Omit to use the project default database integration (resolved per environment).
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
-    @ApiMember(Description="Optional. Omit to use the project default database integration (resolved per environment).")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = GetSmsCampaignBatchNotificationResponse::class.java }
     override fun getResponseType(): Any? = GetSmsCampaignBatchNotification.responseType
@@ -4588,9 +4714,9 @@ open class GetSmsCampaignBatchNotifications : CodeMashListPaginationRequestBase(
     open var batchId:String? = null
 
     /**
-    * Optional. Omit to use the project default database integration (resolved per environment).
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
-    @ApiMember(Description="Optional. Omit to use the project default database integration (resolved per environment).")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = GetSmsCampaignBatchNotificationsResponse::class.java }
     override fun getResponseType(): Any? = GetSmsCampaignBatchNotifications.responseType
@@ -4610,9 +4736,9 @@ open class GetSmsCampaignStatistics : CodeMashRequestBase(), IReturn<GetSmsCampa
     open var id:String? = null
 
     /**
-    * Optional. Omit to use the project default database integration (resolved per environment).
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
-    @ApiMember(Description="Optional. Omit to use the project default database integration (resolved per environment).")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = GetSmsCampaignStatisticsResponse::class.java }
     override fun getResponseType(): Any? = GetSmsCampaignStatistics.responseType
@@ -4662,10 +4788,10 @@ open class RetryFailedSmsNotificationsRequest : CodeMashRequestBase(), IReturn<R
     open var id:String? = null
 
     /**
-    * Optional. Omit to use the project default database integration (resolved per environment).
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
     @DataMember
-    @ApiMember(Description="Optional. Omit to use the project default database integration (resolved per environment).")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
 
     /**
@@ -4713,9 +4839,9 @@ open class StopSmsCampaignRequest : CodeMashRequestBase(), IReturn<EmptyResponse
     open var id:String? = null
 
     /**
-    * Optional. Omit to use the project default database integration (resolved per environment).
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
-    @ApiMember(Description="Optional. Omit to use the project default database integration (resolved per environment).")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = EmptyResponse::class.java }
     override fun getResponseType(): Any? = StopSmsCampaignRequest.responseType
@@ -4741,9 +4867,9 @@ open class GetSmsCampaignMessagesRequest : CodeMashListPaginationRequestBase(), 
     open var campaignBatchId:String? = null
 
     /**
-    * Optional. Omit to use the project default database integration (resolved per environment).
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
-    @ApiMember(Description="Optional. Omit to use the project default database integration (resolved per environment).")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = GetSmsCampaignMessagesResponse::class.java }
     override fun getResponseType(): Any? = GetSmsCampaignMessagesRequest.responseType
@@ -4765,10 +4891,10 @@ open class GetPushCampaignAudienceCountRequest : CodeMashRequestBase(), IReturn<
     open var campaign:PushCampaignRequest? = null
 
     /**
-    * Optional. When omitted, the default database integration for the request's environment is used.
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
     @DataMember
-    @ApiMember(Description="Optional. When omitted, the default database integration for the request's environment is used.")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = GetPushCampaignAudienceCountResponse::class.java }
     override fun getResponseType(): Any? = GetPushCampaignAudienceCountRequest.responseType
@@ -4785,7 +4911,11 @@ open class CreatePushCampaignRequest : CodeMashRequestBase(), IReturn<IdResponse
     @DataMember
     open var campaign:PushCampaignRequest? = null
 
+    /**
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
+    */
     @DataMember
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
 
     /**
@@ -4814,10 +4944,10 @@ open class DeletePushCampaignRequest : CodeMashRequestBase(), IReturn<EmptyRespo
     open var id:String? = null
 
     /**
-    * Optional database integration id; omit to use the project's default.
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
     @DataMember
-    @ApiMember(Description="Optional database integration id; omit to use the project's default.")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = EmptyResponse::class.java }
     override fun getResponseType(): Any? = DeletePushCampaignRequest.responseType
@@ -4837,9 +4967,9 @@ open class GetPushCampaign : CodeMashRequestBase(), IReturn<GetPushCampaignRespo
     open var id:String? = null
 
     /**
-    * Optional database integration id; omit to use the project's default.
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
-    @ApiMember(Description="Optional database integration id; omit to use the project's default.")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = GetPushCampaignResponse::class.java }
     override fun getResponseType(): Any? = GetPushCampaign.responseType
@@ -4853,9 +4983,9 @@ open class GetPushCampaign : CodeMashRequestBase(), IReturn<GetPushCampaignRespo
 open class GetPushCampaigns : CodeMashListPaginationRequestBase(), IReturn<GetPushCampaignsResponse>
 {
     /**
-    * Optional database integration id; omit to use the project's default.
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
-    @ApiMember(Description="Optional database integration id; omit to use the project's default.")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
 
     /**
@@ -4893,9 +5023,9 @@ open class GetPushCampaignBatches : CodeMashListPaginationRequestBase(), IReturn
     open var id:String? = null
 
     /**
-    * Optional database integration id; omit to use the project's default.
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
-    @ApiMember(Description="Optional database integration id; omit to use the project's default.")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
 
     /**
@@ -4933,9 +5063,9 @@ open class GetPushCampaignBatchNotification : CodeMashListPaginationRequestBase(
     open var notificationId:String? = null
 
     /**
-    * Optional database integration id; omit to use the project's default.
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
-    @ApiMember(Description="Optional database integration id; omit to use the project's default.")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = GetPushCampaignBatchNotificationResponse::class.java }
     override fun getResponseType(): Any? = GetPushCampaignBatchNotification.responseType
@@ -4961,9 +5091,9 @@ open class GetPushCampaignBatchNotifications : CodeMashListPaginationRequestBase
     open var batchId:String? = null
 
     /**
-    * Optional database integration id; omit to use the project's default.
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
-    @ApiMember(Description="Optional database integration id; omit to use the project's default.")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = GetPushCampaignBatchNotificationsResponse::class.java }
     override fun getResponseType(): Any? = GetPushCampaignBatchNotifications.responseType
@@ -4983,9 +5113,9 @@ open class GetPushCampaignStatistics : CodeMashRequestBase(), IReturn<GetPushCam
     open var id:String? = null
 
     /**
-    * Optional database integration id; omit to use the project's default.
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
-    @ApiMember(Description="Optional database integration id; omit to use the project's default.")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = GetPushCampaignStatisticsResponse::class.java }
     override fun getResponseType(): Any? = GetPushCampaignStatistics.responseType
@@ -5035,10 +5165,10 @@ open class RetryFailedPushNotificationsRequest : CodeMashRequestBase(), IReturn<
     open var id:String? = null
 
     /**
-    * Optional. Omit to use the project default database integration (resolved per environment).
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
     @DataMember
-    @ApiMember(Description="Optional. Omit to use the project default database integration (resolved per environment).")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
 
     /**
@@ -5088,10 +5218,10 @@ open class StopPushCampaignRequest : CodeMashRequestBase(), IReturn<EmptyRespons
     open var id:String? = null
 
     /**
-    * Optional database integration id; omit to use the project's default.
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
     @DataMember
-    @ApiMember(Description="Optional database integration id; omit to use the project's default.")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = EmptyResponse::class.java }
     override fun getResponseType(): Any? = StopPushCampaignRequest.responseType
@@ -5117,9 +5247,9 @@ open class GetPushCampaignMessagesRequest : CodeMashListPaginationRequestBase(),
     open var campaignBatchId:String? = null
 
     /**
-    * Optional database integration id; omit to use the project's default.
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
-    @ApiMember(Description="Optional database integration id; omit to use the project's default.")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
     companion object { private val responseType = GetPushCampaignMessagesResponse::class.java }
     override fun getResponseType(): Any? = GetPushCampaignMessagesRequest.responseType
@@ -5531,6 +5661,11 @@ open class GetFileByIdResponse : ResponseBase()
     open var file:FileResourceRefDto? = null
     open var isPublic:Boolean? = null
     open var publicUrl:String? = null
+}
+
+open class GetFileCopiesResponse : ResponseBase()
+{
+    open var copies:ArrayList<FileCopyDto> = ArrayList<FileCopyDto>()
 }
 
 open class GetFileInfoResponse : ResponseBase()
@@ -6402,10 +6537,10 @@ open class CodeMashListPaginationRequestBase : RequestBase(), IHasProjectId, IHa
 open class SaveUser : CodeMashRequestBase()
 {
     /**
-    * Database integration id. Optional — defaults to the request environment's default integration.
+    * Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.
     */
     @DataMember
-    @ApiMember(Description="Database integration id. Optional — defaults to the request environment's default integration.")
+    @ApiMember(Description="Optional. Leave it out to use the default database integration of the request's environment. Send an id (`int_…`) only to use another one.")
     open var databaseIntegrationId:String? = null
 
     /**
@@ -7036,6 +7171,12 @@ open class SchemaListProjection : IHasViewId
 
     @DataMember
     open var env:String? = null
+}
+
+open class FileCopyDto
+{
+    open var file:FileResourceRefDto? = null
+    open var variant:String? = null
 }
 
 @DataContract
