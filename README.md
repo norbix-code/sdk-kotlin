@@ -245,6 +245,17 @@ formats its input-taking fields can take; a connection that carries another form
 go as files), `config.contextExclude` (fields that are not sent) and `config.reask` (0–3: ask
 again on a wrong JSON answer).
 
+## Composio listings and discovery
+
+`hub.code.getMarketplaceCategories()` lists the Code Marketplace categories with
+counts; `hub.code.discoverMarketplace(mapOf("category" to "email"))` (or `"vendor"`,
+plus `pageSize`, `startingAfter`) answers what is `ready`, `onConnection` and
+`notConnected` across Norbix, MCP and Composio listings. Browse by source with
+`getMarketplaceListings(mapOf("sources" to listOf("Composio")))`; page a Composio
+connection's tools with `getMarketplaceFunctionCatalog` (`pageSize`, `startingAfter`,
+`prefix`); enable a Composio listing with `composioApiKey` (write-only, read it from
+the environment) and `composioIntegrationName`. Details: [docs/hub/code.md](docs/hub/code.md#composio-listings-and-discovery).
+
 ## Saved secrets of an integration
 
 `hub.integrations.getIntegrationSecrets("int_…", env = "TEST")` lists which secrets of an

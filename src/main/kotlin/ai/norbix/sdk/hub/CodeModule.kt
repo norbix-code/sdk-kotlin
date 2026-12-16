@@ -291,6 +291,22 @@ class CodeModule(private val transport: Transport) {
         scope = Scope.PROJECT,
     )
 
+    /** GET — the capability categories of the Code Marketplace with listing counts over what this host shows: `totalListings`, `categories[]` (`key`, `name`, `listings`, `ready`). Takes no parameters. */
+    fun getMarketplaceCategories(request: Map<String, Any?> = emptyMap()): Any? = transport.send(
+        path = "/{version}/code/marketplace/categories",
+        method = "GET",
+        request = request,
+        scope = Scope.PROJECT,
+    )
+
+    /** GET — what this project can use for one need: exactly one of `category` or `vendor`, plus `pageSize?`, `startingAfter?` (the token of the previous page). Answers `ready`, `onConnection`, `notConnected`, `hasMore`, `startingAfter` over Norbix, MCP and Composio listings. */
+    fun discoverMarketplace(request: Map<String, Any?> = emptyMap()): Any? = transport.send(
+        path = "/{version}/code/marketplace/discover",
+        method = "GET",
+        request = request,
+        scope = Scope.PROJECT,
+    )
+
     fun getCodeFunctions(request: Map<String, Any?> = emptyMap()): Any? = transport.send(
         path = "/{version}/code/functions",
         method = "GET",
