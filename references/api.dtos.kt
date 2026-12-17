@@ -1,5 +1,5 @@
 /* Options:
-Date: 2026-12-16 00:10:20
+Date: 2026-12-17 05:59:36
 Version: 10.20
 Tip: To override a DTO option, remove "//" prefix before updating
 BaseUrl: http://localhost:5002
@@ -3534,6 +3534,12 @@ open class GetAllContacts : CodeMashRequestBase(), IReturn<GetAllContactsRespons
     */
     @ApiMember(Description="Contact tags; the contact carries any of them.")
     open var tags:ArrayList<String>? = null
+
+    /**
+    * Exact contact ids (ct_…) or login ids (usr_…), at most 200: the contacts with any of them, with their names. Use it to show a name next to the usr_… ids of runs or per-user folders in one call; set pageSize to the number of ids.
+    */
+    @ApiMember(Description="Exact contact ids (ct_…) or login ids (usr_…), at most 200: the contacts with any of them, with their names. Use it to show a name next to the usr_… ids of runs or per-user folders in one call; set pageSize to the number of ids.")
+    open var ids:ArrayList<String>? = null
     companion object { private val responseType = GetAllContactsResponse::class.java }
     override fun getResponseType(): Any? = GetAllContacts.responseType
 }
@@ -6974,6 +6980,7 @@ open class AuthDto : IBindableContract
     open var roles:ArrayList<String>? = null
     open var pushDevices:ArrayList<String>? = null
     open var tags:ArrayList<String>? = null
+    open var provider:String? = null
     open var status:AuthStatus? = null
     open var createdOn:Date? = null
     open var modifiedOn:Date? = null
@@ -7802,6 +7809,9 @@ open class EmailCampaignDto : CampaignDto()
     open var testOfIntegrationId:String? = null
 
     @DataMember
+    open var transactionalKind:String? = null
+
+    @DataMember
     open var templateIsSystem:Boolean? = null
 }
 
@@ -7837,6 +7847,9 @@ open class EmailCampaignListProjection
 
     @DataMember
     open var testOfIntegrationId:String? = null
+
+    @DataMember
+    open var transactionalKind:String? = null
 }
 
 @DataContract
@@ -7866,6 +7879,15 @@ open class EmailCampaignBatchNotificationDto : CampaignBatchNotificationDto()
 
     @DataMember
     open var transactionalKind:String? = null
+
+    @DataMember
+    open var templateId:String? = null
+
+    @DataMember
+    open var templateName:String? = null
+
+    @DataMember
+    open var env:String? = null
 }
 
 open class BatchStatusChangeEntryDto
