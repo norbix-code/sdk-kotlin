@@ -1,5 +1,5 @@
 /* Options:
-Date: 2026-12-17 05:59:36
+Date: 2026-12-17 10:02:26
 Version: 10.20
 Tip: To override a DTO option, remove "//" prefix before updating
 BaseUrl: http://localhost:5001
@@ -7008,6 +7008,36 @@ open class GetMarketplaceListings : CodeMashListPaginationRequestBase(), IReturn
     override fun getResponseType(): Any? = GetMarketplaceListings.responseType
 }
 
+@Route(Path="/{version}/code/marketplace/listings/{ListingViewId}/tools", Verbs="GET")
+open class GetMarketplaceListingTools : CodeMashRequestBase(), IReturn<GetMarketplaceListingToolsResponse>
+{
+    /**
+    * Listing view id (ml_…), from get_marketplace_listings.
+    */
+    @ApiMember(Description="Listing view id (ml_…), from get_marketplace_listings.", IsRequired=true)
+    open var listingViewId:String? = null
+
+    /**
+    * Tools per page, 1 to 100 (default 25).
+    */
+    @ApiMember(Description="Tools per page, 1 to 100 (default 25).")
+    open var pageSize:Int? = null
+
+    /**
+    * The key of the last tool of the previous page; empty for the first page.
+    */
+    @ApiMember(Description="The key of the last tool of the previous page; empty for the first page.")
+    open var startingAfter:String? = null
+
+    /**
+    * Only tools whose key or name starts with this text (any case), e.g. GMAIL_FETCH or send.
+    */
+    @ApiMember(Description="Only tools whose key or name starts with this text (any case), e.g. GMAIL_FETCH or send.")
+    open var prefix:String? = null
+    companion object { private val responseType = GetMarketplaceListingToolsResponse::class.java }
+    override fun getResponseType(): Any? = GetMarketplaceListingTools.responseType
+}
+
 @Route(Path="/{version}/code/marketplace/listings/{ListingViewId}/install-workflow", Verbs="POST")
 @DataContract
 open class InstallMarketplaceWorkflow : CodeMashRequestBase(), IReturn<WorkflowResponse>
@@ -12687,6 +12717,17 @@ open class GetSupportCase : RequestBase(), IReturn<GetSupportCaseResponse>
 open class GetSupportCases : RequestBase(), IReturn<GetSupportCasesResponse>
 {
     open var pagingArgs:PagingArgs? = null
+    /**
+    * Only the cases of this project; empty = every case of the account
+    */
+    @ApiMember(Description="Only the cases of this project; empty = every case of the account")
+    open var projectId:String? = null
+
+    /**
+    * Only the cases that wait for you: a question or reply from Norbix, or a solved case to confirm and close
+    */
+    @ApiMember(Description="Only the cases that wait for you: a question or reply from Norbix, or a solved case to confirm and close")
+    open var needsCustomer:Boolean? = null
     companion object { private val responseType = GetSupportCasesResponse::class.java }
     override fun getResponseType(): Any? = GetSupportCases.responseType
 }
@@ -13956,6 +13997,19 @@ open class GetMarketplaceTokensResponse : ResponseBase()
 open class GetMarketplaceListingsResponse : ResponseBase()
 {
     open var list:PaginatedResponse<MarketplaceListingProjection>? = null
+}
+
+@DataContract
+open class GetMarketplaceListingToolsResponse : ResponseBase()
+{
+    @DataMember
+    open var tools:IReadOnlyList<MarketplaceDiscoveryToolDto>? = null
+
+    @DataMember
+    open var total:Int? = null
+
+    @DataMember
+    open var hasMore:Boolean? = null
 }
 
 @DataContract
@@ -22107,6 +22161,22 @@ open class MarketplaceListingProjection : IHasViewId
 }
 
 @DataContract
+open class MarketplaceDiscoveryToolDto
+{
+    @DataMember
+    open var key:String? = null
+
+    @DataMember
+    open var name:String? = null
+
+    @DataMember
+    open var description:String? = null
+
+    @DataMember
+    open var readOnly:Boolean? = null
+}
+
+@DataContract
 open class MarketplaceAccessRoleDto
 {
     @DataMember
@@ -23925,6 +23995,9 @@ open class SupportCaseListProjection : IHasViewId
 
     @DataMember
     open var lastMessageOn:Long? = null
+
+    @DataMember
+    open var lastMessageAuthorKind:SupportMessageAuthorKind? = null
 
     @DataMember
     open var source:SupportCaseSource? = null
@@ -26940,22 +27013,6 @@ enum class MarketplaceDiscoveryMissing
     Validation,
 }
 
-@DataContract
-open class MarketplaceDiscoveryToolDto
-{
-    @DataMember
-    open var key:String? = null
-
-    @DataMember
-    open var name:String? = null
-
-    @DataMember
-    open var description:String? = null
-
-    @DataMember
-    open var readOnly:Boolean? = null
-}
-
 enum class CodeFunctionQualifierKindDto
 {
     Alias,
@@ -27888,6 +27945,9 @@ open class SupportCaseDto : IHasViewId
     open var lastMessageOn:Long? = null
 
     @DataMember
+    open var lastMessageAuthorKind:SupportMessageAuthorKind? = null
+
+    @DataMember
     open var attachmentCount:Int? = null
 
     @DataMember
@@ -27961,6 +28021,14 @@ enum class SupportCustomerStatus
     Closed,
 }
 
+enum class SupportMessageAuthorKind
+{
+    Customer,
+    Staff,
+    Ai,
+    System,
+}
+
 enum class SupportCaseSource
 {
     Cloud,
@@ -27968,14 +28036,6 @@ enum class SupportCaseSource
     Cli,
     Sdk,
     Mcp,
-}
-
-enum class SupportMessageAuthorKind
-{
-    Customer,
-    Staff,
-    Ai,
-    System,
 }
 
 @DataContract
