@@ -253,7 +253,8 @@ plus `pageSize`, `startingAfter`) answers what is `ready`, `onConnection` and
 `notConnected` across Norbix, MCP and Composio listings. Browse by source with
 `getMarketplaceListings(mapOf("sources" to listOf("Composio")))`; page a Composio
 connection's tools with `getMarketplaceFunctionCatalog` (`pageSize`, `startingAfter`,
-`prefix`); enable a Composio listing with `composioApiKey` (write-only, read it from
+`prefix`) — or, before connecting, a listing's tools with `getMarketplaceListingTools`
+(same paging; answers `tools`, `total`, `hasMore`); enable a Composio listing with `composioApiKey` (write-only, read it from
 the environment) and `composioIntegrationName`. Details: [docs/hub/code.md](docs/hub/code.md#composio-listings-and-discovery).
 
 ## Saved secrets of an integration
