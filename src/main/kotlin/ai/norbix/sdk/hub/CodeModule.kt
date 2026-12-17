@@ -96,6 +96,19 @@ class CodeModule(private val transport: Transport) {
         scope = Scope.PROJECT,
     )
 
+    /**
+     * A listing's tools before any connection exists (a Composio listing's toolkit tools or
+     * another listing's functions), sorted by key. Request: `listingViewId`, and optional
+     * `pageSize` (1–100, default 25), `startingAfter` (the last key of the previous page),
+     * `prefix` (key or name, any case). Answers `tools`, `total`, `hasMore`.
+     */
+    fun getMarketplaceListingTools(request: Map<String, Any?> = emptyMap()): Any? = transport.send(
+        path = "/{version}/code/marketplace/listings/{ListingViewId}/tools",
+        method = "GET",
+        request = request,
+        scope = Scope.PROJECT,
+    )
+
     fun getMarketplaceIntegrations(request: Map<String, Any?> = emptyMap()): Any? = transport.send(
         path = "/{version}/code/marketplace/integrations",
         method = "GET",

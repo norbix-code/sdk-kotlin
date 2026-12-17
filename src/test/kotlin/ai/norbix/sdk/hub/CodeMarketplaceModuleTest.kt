@@ -8,10 +8,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 /**
- * `hub.code` — the 31 marketplace routes of the gateway contract
+ * `hub.code` — the 32 marketplace routes of the gateway contract
  * (Code.Marketplace.md §14; 24 = the MCP tool catalog; 25–27 = connection access;
  * 28 = OAuth sign-in start, 30 = OAuth sign-out — 29, the callback, is not in the metadata;
- * 31 = categories, 32 = discover, campaign feat/composio), one test per method, against a throw-away local
+ * 31 = categories, 32 = discover, campaign feat/composio; 33 = a listing's tools, paged), one test per method, against a throw-away local
  * server. Never a real gateway. Each test checks the verb, the resolved path,
  * and where the parameters go (query for GET / DELETE, JSON body for POST / PUT).
  */
@@ -413,6 +413,17 @@ class CodeMarketplaceModuleTest {
         assertEquals("GET", rec.method)
         assertEquals("/v3/code/marketplace/integrations/int_6Qp1dW2kRm8NsT4vYc0Hb/catalog", rec.path)
         assertEquals("pageSize=25&startingAfter=GMAIL_A&prefix=GMAIL_", rec.query)
+    }
+
+    /** A listing's tools before any connection: listingViewId in the path, pageSize, startingAfter, prefix in the query. */
+    @Test
+    fun getMarketplaceListingTools() = withServer { hub, rec ->
+        hub.code.getMarketplaceListingTools(mapOf("listingViewId" to "ml_composio_gmail", "pageSize" to 50, "startingAfter" to "GMAIL_A", "prefix" to "gmail_fetch"))
+        assertEquals("GET", rec.method)
+        assertEquals("/v3/code/marketplace/listings/ml_composio_gmail/tools", rec.path)
+        assertEquals("pageSize=50&startingAfter=GMAIL_A&prefix=gmail_fetch", rec.query)
+        assertEquals("", rec.body)
+        assertEquals("Bearer token", rec.auth)
     }
 
     /** Enable a Composio listing with a new key: composioApiKey and composioIntegrationName go in the JSON body. */

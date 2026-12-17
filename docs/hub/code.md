@@ -15,6 +15,7 @@
 | `getMarketplaceListings` | `GET` | `/{version}/code/marketplace/listings` | `project` |
 | `installMarketplaceWorkflow` | `POST` | `/{version}/code/marketplace/listings/{ListingViewId}/install-workflow` | `project` |
 | `getMarketplaceListingFunctionTokens` | `GET` | `/{version}/code/marketplace/listings/{ListingViewId}/functions/{FunctionKey}/tokens` | `project` |
+| `getMarketplaceListingTools` | `GET` | `/{version}/code/marketplace/listings/{ListingViewId}/tools` | `project` |
 | `getMarketplaceIntegrations` | `GET` | `/{version}/code/marketplace/integrations` | `project` |
 | `getMarketplaceIntegration` | `GET` | `/{version}/code/marketplace/integrations/{IntegrationViewId}` | `project` |
 | `saveMarketplaceIntegration` | `POST` | `/{version}/code/marketplace/integrations` | `project` |
@@ -90,6 +91,9 @@ are functions you add to a connection; you bring your own Composio key.
   (enable first), `hasMore` and `startingAfter`.
 - `getMarketplaceListings(mapOf("sources" to listOf("Composio")))` filters the
   browse by source (`Norbix`, `Mcp`, `Composio`).
+- `getMarketplaceListingTools(mapOf("listingViewId" to …))` lists a listing's tools
+  before any connection exists; pages with `pageSize`, `startingAfter`, `prefix` and
+  answers `tools`, `total`, `hasMore`.
 - `getMarketplaceFunctionCatalog` of a Composio connection pages with
   `pageSize`, `startingAfter` and `prefix` and answers `hasMore`.
 - Enable with a new key: `saveMarketplaceIntegration` takes `composioApiKey`
