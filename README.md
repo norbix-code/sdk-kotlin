@@ -613,6 +613,58 @@ into a `try / catch`. Endpoints that answer with raw bytes rather than a
 document (`sendBytes` — file download, the public file link) are not JSON and
 are unchanged.
 
+## Realtime events
+
+`api.realtime()` receives, live, the events a workflow `sse.publish` step or a
+trigger's SSE action sends to the signed-in user — no polling. It opens
+`/event-stream` on the project's API host with the user's token (read again at
+every connect, so a renewed token is used), keeps the subscription alive with
+heartbeats, and reconnects with backoff when the connection drops.
+
+```kotlin
+api.login(LoginCredentials("olivia@example.com", "…"))   // on a background thread
+
+val realtime = api.realtime()                              // this user's own events
+realtime.on("picture.progress") { event ->
+    // event.data: the step's mapped tokens + workflowId, runId, stepId
+    println(event.string("percent"))
+}
+realtime.connect()                                         // suspends until the stream is open
+// …
+realtime.close()
+```
+
+In Compose, collect the `Flow`:
+
+```kotlin
+val realtime = remember { api.realtime() }
+LaunchedEffect(Unit) { realtime.connect() }
+DisposableEffect(Unit) { onDispose { realtime.close() } }
+val progress by realtime.events
+    .filter { it.name == "picture.progress" }
+    .map { it.string("percent")?.toIntOrNull() ?: 0 }
+    .collectAsState(initial = 0)
+```
+
+- `event.name` is the step's `eventName` (default `workflow.step.{stepId}`),
+  `event.data` the payload's `data`; `event.decode<MyClass>()` decodes it
+  with Gson. `event.notificationId` is set when the step had `persist: true`.
+- `realtime.status` is a `StateFlow` (`CONNECTING`, `OPEN`, `RECONNECTING`,
+  `REFUSED`, `CLOSED`); `onStatus { }` / `onError { }` take callbacks.
+  From Java or code without a coroutine, `realtime.start()` starts it.
+- Events sent to one user (`ToCurrentUser`, `ToSpecifiedUsers`) need no
+  channel. To also receive `ToAll` events:
+  `api.realtime(channels = listOf(NorbixRealtimeChannels.inApp(projectId)))`.
+- A 401 / 403 / 404 on connect is final: `connect()` throws a `NorbixError`
+  (the gateway's `code`), the status is `REFUSED`, there is no retry.
+- There is no replay: an event sent while the app was offline or in the
+  background is not sent again. When the status becomes `OPEN`, read the
+  current state once.
+- Handlers run on an IO thread; switch to the main thread for UI work (or
+  collect `events` in a UI scope). Call `close()` when the screen goes away:
+  the client runs until then.
+- Needs `kotlinx-coroutines-core` (a dependency of the SDK since this release).
+
 ## Resource cleanup
 
 Both clients implement `AutoCloseable`, so they work with `use { }`:

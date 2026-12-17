@@ -9,6 +9,9 @@ import ai.norbix.sdk.core.composeRegionalUrl
 import ai.norbix.sdk.core.projectApiBaseUrl
 import ai.norbix.sdk.core.projectHostLabel
 import ai.norbix.sdk.core.withSignInCode
+import ai.norbix.sdk.core.realtime.NorbixRealtimeChannels
+import ai.norbix.sdk.core.realtime.NorbixRealtimeClient
+import ai.norbix.sdk.core.realtime.RealtimeReconnect
 
 /**
  * Top-level client for the Norbix **API** plane (project-scoped data).
@@ -145,6 +148,29 @@ class NorbixApi(
         if (!token.isNullOrBlank()) transport.config.bearerToken = token
         return res
     }
+
+    /**
+     * A realtime client for the signed-in user: it receives the events a
+     * workflow `sse.publish` step or a trigger's SSE action sends to this user
+     * (and, with [NorbixRealtimeChannels.inApp] in
+     * [channels], the ones sent to everyone). It uses this client's host and
+     * credentials as they are at each connect, so sign the user in first.
+     *
+     * ```kotlin
+     * val realtime = norbix.realtime()
+     * realtime.on("picture.progress") { println(it.string("percent")) }
+     * realtime.connect()
+     * ```
+     */
+    @JvmOverloads
+    fun realtime(
+        channels: List<String> = emptyList(),
+        reconnect: RealtimeReconnect = RealtimeReconnect(),
+    ): NorbixRealtimeClient = NorbixRealtimeClient(
+        requests = { path, method, query -> transport.realtimeRequest(path, method, query) },
+        channels = channels,
+        reconnect = reconnect,
+    )
 
     fun logout() { transport.config.bearerToken = null }
     fun setBearerToken(token: String?) { transport.config.bearerToken = token }

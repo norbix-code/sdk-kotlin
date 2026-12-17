@@ -5,6 +5,8 @@ import ai.norbix.sdk.core.LoginCredentials
 import ai.norbix.sdk.core.Scope
 import ai.norbix.sdk.core.Transport
 import ai.norbix.sdk.core.TransportConfig
+import ai.norbix.sdk.core.realtime.NorbixRealtimeClient
+import ai.norbix.sdk.core.realtime.RealtimeReconnect
 
 /**
  * Top-level client for the Norbix **Hub** plane (project/account configuration).
@@ -140,6 +142,17 @@ class NorbixHub(
         if (!token.isNullOrBlank()) transport.config.bearerToken = token
         return res
     }
+
+    /** A realtime client on the Hub host with this client's credentials. End-user apps use `NorbixApi.realtime()`. */
+    @JvmOverloads
+    fun realtime(
+        channels: List<String> = emptyList(),
+        reconnect: RealtimeReconnect = RealtimeReconnect(),
+    ): NorbixRealtimeClient = NorbixRealtimeClient(
+        requests = { path, method, query -> transport.realtimeRequest(path, method, query) },
+        channels = channels,
+        reconnect = reconnect,
+    )
 
     fun logout() { transport.config.bearerToken = null }
     fun setBearerToken(token: String?) { transport.config.bearerToken = token }
