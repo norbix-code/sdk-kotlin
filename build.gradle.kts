@@ -25,12 +25,17 @@ dependencies {
     // HTTP engine: runs on the JVM and on Android (minimum API 21), unlike
     // java.net.http (not on Android) and HttpURLConnection (no PATCH on the JVM).
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // Realtime client (NorbixRealtimeClient): suspend connect, Flow of events. 1.9 is built
+    // with Kotlin 2.0, so consumers on Kotlin 2.0 can use it; it runs on Android.
+    // api, not implementation: NorbixRealtimeClient exposes Flow, StateFlow and CoroutineScope.
+    api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
 
     // Android API 26 (8.0): the lowest level the SDK runs on (java.time, java.util.Base64).
     signature("net.sf.androidscents.signature:android-api-level-26:8.0.0_r2@signature")
 
     testImplementation(kotlin("test"))
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.3")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
 }
 
 kotlin {

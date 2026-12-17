@@ -252,6 +252,37 @@ class Transport(
     fun sharedBaseUrl(): String =
         if (projectHostOn()) projectApiBaseUrl(config.baseUrl, config.projectId).shared else config.baseUrl
 
+    /**
+     * A request for one of the realtime routes (`/event-stream`,
+     * `/event-heartbeat`, `/event-unregister`; not versioned). Host,
+     * credentials and the project / env / region headers come from the config
+     * as it is NOW, like every call, so a renewed token is used on the next
+     * connect and heartbeat.
+     */
+    fun realtimeRequest(
+        path: String,
+        method: String = "GET",
+        query: List<Pair<String, String>> = emptyList(),
+    ): ai.norbix.sdk.core.realtime.RealtimeRequest {
+        val base = requestBaseUrl().trimEnd('/')
+        val qs = if (query.isEmpty()) "" else "?" + query.joinToString("&") { (k, v) -> "${enc(k)}=${enc(v)}" }
+        val token = config.bearerToken ?: config.apiKey
+        if (token.isNullOrBlank()) {
+            throw NorbixError(
+                code = "NORBIX_NOT_AUTHENTICATED",
+                message = "Not authenticated. Sign the user in (or set a bearer token) before opening the realtime stream.",
+            )
+        }
+        val headers = mutableListOf<Pair<String, String>>()
+        config.defaultHeaders.forEach { (k, v) -> headers.add(k to v) }
+        headers.add("Authorization" to "Bearer $token")
+        if (config.projectId.isNotBlank()) headers.add("norbix-project-id" to config.projectId)
+        config.accountId?.takeIf { it.isNotBlank() }?.let { headers.add("norbix-account-id" to it) }
+        if (config.env.isNotBlank() && config.env != "PROD") headers.add("norbix-env" to config.env)
+        config.region?.takeIf { it.isNotBlank() }?.let { headers.add("nb-region" to it) }
+        return ai.norbix.sdk.core.realtime.RealtimeRequest(base + path + qs, method, headers)
+    }
+
     @Suppress("DEPRECATION")
     private fun projectHostOn(): Boolean = config.useProjectHost || config.projectHostBaseUrl != null
 
@@ -546,7 +577,7 @@ class Transport(
     // The "UTF-8" overload: the Charset one is Java 10 and Android API 33 only.
     private fun enc(value: String): String = URLEncoder.encode(value, "UTF-8")
 
-    private companion object {
+    internal companion object {
         /**
          * One OkHttp client for the whole process, so every Transport shares
          * its connection pool; each Transport derives its own timeouts from it.
