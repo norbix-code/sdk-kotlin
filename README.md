@@ -310,6 +310,29 @@ api.login(LoginCredentials("alice@team.io", "secret", rememberMe = true))
 - When the token has expired the call fails with 401 (`NorbixError`) and the
   app shows its sign-in again.
 
+### Sign-out and the API key
+
+A client can have both a person's bearer token and an API key (the `apiKey`
+argument or `NORBIX_API_KEY`). While it has a token, it sends the token.
+
+- `logout()`, or `setBearerToken(null)` / `setBearerToken("")`, on a client
+  that holds a token is a sign-out. After it the client does **not** use the
+  API key: a call that needs credentials fails with `NorbixError`
+  (`code == "NORBIX_NOT_AUTHENTICATED"`) and no request is sent,
+  `isAuthenticated()` is `false`, and `realtime()` does not connect. Open
+  calls still go out, with no `Authorization` header.
+- `login(...)` or `setBearerToken(token)` signs a person in again.
+  `setApiKey(key)` makes the client use a key again.
+- A client that never held a token is not changed: `logout()` on a key-only
+  client keeps the key working.
+
+```kotlin
+val api = NorbixApi(projectId = "proj_123", bearerToken = personToken) // NORBIX_API_KEY is set on the server
+api.logout()
+api.isAuthenticated() // false
+api.database.find(mapOf("collectionName" to "orders")) // throws NORBIX_NOT_AUTHENTICATED, nothing is sent
+```
+
 ### Sign-in code
 
 A project can ask every password sign-in for a 6-digit code sent to the

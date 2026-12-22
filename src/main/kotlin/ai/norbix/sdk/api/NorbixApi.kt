@@ -172,9 +172,21 @@ class NorbixApi(
         reconnect = reconnect,
     )
 
-    fun logout() { transport.config.bearerToken = null }
-    fun setBearerToken(token: String?) { transport.config.bearerToken = token }
-    fun setApiKey(apiKey: String?) { transport.config.apiKey = apiKey }
+    /**
+     * Sign out: clears the stored bearer token. A client that held a person's
+     * token does not fall back to its API key (the `apiKey` argument or
+     * `NORBIX_API_KEY`): the next call that needs credentials fails with
+     * `NORBIX_NOT_AUTHENTICATED`, without a request, until [login],
+     * [setBearerToken] or [setApiKey]. A client that never held a token is
+     * not changed.
+     */
+    fun logout() { transport.setBearerToken(null) }
+
+    /** Replace the stored bearer token. `null` or blank on a client that holds a token is the same as [logout]. */
+    fun setBearerToken(token: String?) { transport.setBearerToken(token) }
+
+    /** Replace the API key. After a sign-out ([logout]) this is what makes the client use a key again. */
+    fun setApiKey(apiKey: String?) { transport.setApiKey(apiKey) }
     fun setAccountId(accountId: String?) { transport.config.accountId = accountId }
 
     /** Switch the project environment for subsequent requests (norbix-env header). Pass "PROD"/null for production. */
@@ -220,8 +232,8 @@ class NorbixApi(
      */
     fun getBaseUrl(): String = transport.requestBaseUrl()
 
-    fun isAuthenticated(): Boolean =
-        !transport.config.bearerToken.isNullOrBlank() || !transport.config.apiKey.isNullOrBlank()
+    /** Whether the next call would carry a bearer token or an API key. False after [logout] on a client that held a person's token. */
+    fun isAuthenticated(): Boolean = transport.hasCredentials()
 
     override fun close() { transport.close() }
 
