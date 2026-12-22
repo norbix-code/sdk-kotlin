@@ -1,5 +1,5 @@
 /* Options:
-Date: 2026-12-18 13:16:25
+Date: 2026-12-22 12:47:57
 Version: 10.20
 Tip: To override a DTO option, remove "//" prefix before updating
 BaseUrl: http://localhost:5001
@@ -5363,6 +5363,22 @@ open class SaveFilesTrigger : SaveTrigger(), IReturn<IdResponse>
 {
     companion object { private val responseType = IdResponse::class.java }
     override fun getResponseType(): Any? = SaveFilesTrigger.responseType
+}
+
+/**
+* Changes the biggest file the project accepts, 1 to 5120 MB (500 MB until you change it). A bigger upload is refused when it is committed, and an import from a link stops at the limit.
+*/
+@Route(Path="/{version}/files/settings/max-upload-size", Verbs="PATCH")
+@Api(Description="Changes the biggest file the project accepts, 1 to 5120 MB (500 MB until you change it). A bigger upload is refused when it is committed, and an import from a link stops at the limit.")
+open class UpdateFilesMaxUploadSize : CodeMashRequestBase(), IReturn<EmptyResponse>
+{
+    /**
+    * The limit for one file, in MB: 1 to 5120.
+    */
+    @ApiMember(Description="The limit for one file, in MB: 1 to 5120.", IsRequired=true)
+    open var maxUploadSizeMb:Int? = null
+    companion object { private val responseType = EmptyResponse::class.java }
+    override fun getResponseType(): Any? = UpdateFilesMaxUploadSize.responseType
 }
 
 @Route(Path="/{version}/files/integrations/{Id}", Verbs="DELETE")
@@ -11196,9 +11212,9 @@ open class RequestFileUploadLink : CodeMashRequestBase(), IReturn<RequestFileUpl
     open var fileContentType:String? = null
 
     /**
-    * Optional. How long the link works, in seconds (default 15 minutes).
+    * Optional. How long the link works, in seconds (default 15 minutes, 3600 at most).
     */
-    @ApiMember(Description="Optional. How long the link works, in seconds (default 15 minutes).")
+    @ApiMember(Description="Optional. How long the link works, in seconds (default 15 minutes, 3600 at most).")
     open var expirationSeconds:Int? = null
     companion object { private val responseType = RequestFileUploadLinkResponse::class.java }
     override fun getResponseType(): Any? = RequestFileUploadLink.responseType
@@ -15830,6 +15846,12 @@ open class GoogleInAppPaymentIntegrationRequest : PaymentIntegrationRequest()
     open var authMode:CloudAuthMode? = null
 
     open var webhookPackageName:String? = null
+    /**
+    * Required: the email of the service account the Pub/Sub push subscription uses for authentication (…gserviceaccount.com). Norbix accepts a notification only when its token was signed for this account and its audience is the integration's webhook URL. It may differ from serviceAccountEmail, which reads Google Play.
+    */
+    @ApiMember(Description="Required: the email of the service account the Pub/Sub push subscription uses for authentication (…gserviceaccount.com). Norbix accepts a notification only when its token was signed for this account and its audience is the integration's webhook URL. It may differ from serviceAccountEmail, which reads Google Play.")
+    open var pushServiceAccountEmail:String? = null
+
     open var merchantId:String? = null
     open var merchantName:String? = null
     open var gateway:String? = null
@@ -16484,6 +16506,9 @@ open class TriggerActionCodeDto : TriggerActionDto()
     open var functionRef:FunctionRefDto? = null
 
     @DataMember
+    open var runAsUserId:String? = null
+
+    @DataMember
     open var invocationType:CodeInvocationType? = null
 
     @DataMember
@@ -16541,6 +16566,8 @@ open class TriggerActionMarketplaceDto : TriggerActionDto()
     @DataMember
     open var payload:HashMap<String,String>? = null
 
+    @DataMember
+    open var runAsUserId:String? = null
 }
 
 @DataContract
@@ -16965,6 +16992,7 @@ open class AppleInAppPaymentIntegrationDto : PaymentsIntegrationDto()
 open class GoogleInAppPaymentIntegrationDto : PaymentsIntegrationDto()
 {
     open var webhookPackageName:String? = null
+    open var pushServiceAccountEmail:String? = null
     open var merchantId:String? = null
     open var merchantName:String? = null
     open var gateway:String? = null
@@ -20475,6 +20503,9 @@ open class ProjectDto : IHasViewId, IBindableContract
 
     @DataMember
     open var emailClickTracking:Boolean? = null
+
+    @DataMember
+    open var maxUploadSizeMb:Int? = null
 
     @DataMember
     open var environmentAdminUrls:ArrayList<ProjectEnvironmentAdminUrlDto>? = null
@@ -25301,10 +25332,10 @@ open class WorkflowStepDto
     open var id:String? = null
 
     /**
-    * email.send | sms.send | push.send | code.invoke | webhook.call | sse.publish | marketplace.invoke | condition | transform | log | delay | wait | parallel | join | workflow.start | database.find | database.insert | database.update | database.replace | database.delete | ai.invoke | foreach
+    * email.send | sms.send | push.send | code.invoke | webhook.call | sse.publish | marketplace.invoke | condition | transform | log | delay | wait | parallel | join | workflow.start | database.find | database.insert | database.update | database.replace | database.delete | ai.invoke | foreach | files.delete
     */
     @DataMember
-    @ApiMember(Description="email.send | sms.send | push.send | code.invoke | webhook.call | sse.publish | marketplace.invoke | condition | transform | log | delay | wait | parallel | join | workflow.start | database.find | database.insert | database.update | database.replace | database.delete | ai.invoke | foreach", IsRequired=true)
+    @ApiMember(Description="email.send | sms.send | push.send | code.invoke | webhook.call | sse.publish | marketplace.invoke | condition | transform | log | delay | wait | parallel | join | workflow.start | database.find | database.insert | database.update | database.replace | database.delete | ai.invoke | foreach | files.delete", IsRequired=true)
     open var kind:String? = null
 
     @DataMember

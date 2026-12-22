@@ -89,6 +89,11 @@ class FilesModuleTest {
             hub.files.setFilesIntegrationAsDefault(mapOf("Id" to "nbin_1"))
             assertEquals("PUT", seen["method"])
             assertEquals("/v3/files/integrations/nbin_1/default", seen["path"])
+
+            hub.files.updateFilesMaxUploadSize(mapOf("maxUploadSizeMb" to 1024))
+            assertEquals("PATCH", seen["method"])
+            assertEquals("/v3/files/settings/max-upload-size", seen["path"])
+            assertEquals("""{"maxUploadSizeMb":1024}""", seen["body"])
         } finally {
             server.stop(0)
         }
