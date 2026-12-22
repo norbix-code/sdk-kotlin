@@ -1,5 +1,5 @@
 /* Options:
-Date: 2026-12-17 05:59:36
+Date: 2026-12-22 12:47:57
 Version: 10.20
 Tip: To override a DTO option, remove "//" prefix before updating
 BaseUrl: http://localhost:5002
@@ -3944,9 +3944,9 @@ open class RequestFileUploadLink : CodeMashRequestBase(), IReturn<RequestFileUpl
     open var fileContentType:String? = null
 
     /**
-    * Optional. How long the link works, in seconds (default 15 minutes).
+    * Optional. How long the link works, in seconds (default 15 minutes, 3600 at most).
     */
-    @ApiMember(Description="Optional. How long the link works, in seconds (default 15 minutes).")
+    @ApiMember(Description="Optional. How long the link works, in seconds (default 15 minutes, 3600 at most).")
     open var expirationSeconds:Int? = null
     companion object { private val responseType = RequestFileUploadLinkResponse::class.java }
     override fun getResponseType(): Any? = RequestFileUploadLink.responseType
@@ -7857,6 +7857,12 @@ open class EmailCampaignBatchDto : CampaignBatchDto()
 {
     @DataMember
     open var recipients:EmailRecipientsDto? = null
+
+    @DataMember
+    open var messageCount:Long? = null
+
+    @DataMember
+    open var lastMessageOn:Date? = null
 }
 
 @DataContract
