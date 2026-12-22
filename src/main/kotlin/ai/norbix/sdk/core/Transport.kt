@@ -111,6 +111,51 @@ class Transport(
         .connectTimeout(config.timeoutMs, TimeUnit.MILLISECONDS)
         .build()
 
+    /**
+     * True after a sign-out: the API key does not stand in for the missing
+     * bearer token. A signed-out person's call must fail as not signed in,
+     * never run with the server's key. Set by [setBearerToken], cleared by
+     * [setApiKey]. Guarded by this object's lock.
+     */
+    private var keyBlocked = false
+
+    /**
+     * Replaces the stored bearer token (`null` or blank clears it). Clearing
+     * a token the client held is a sign-out: from then on the API key is not
+     * used either, until [setApiKey] gives one again. A client that never
+     * held a token is not changed.
+     *
+     * A sign-out stores `null`, also for a blank [token], so the key given by
+     * [setApiKey] afterwards is used. Anywhere else the token is stored as
+     * given: a blank token on a client that never held one still stops the
+     * key, as it always did.
+     */
+    internal fun setBearerToken(token: String?) {
+        synchronized(this) {
+            if (token.isNullOrBlank() && (keyBlocked || !config.bearerToken.isNullOrBlank())) {
+                keyBlocked = true
+                config.bearerToken = null
+            } else {
+                config.bearerToken = token
+            }
+        }
+    }
+
+    /** Replaces the API key and allows a key again after a sign-out. */
+    internal fun setApiKey(apiKey: String?) {
+        synchronized(this) {
+            config.apiKey = apiKey
+            keyBlocked = false
+        }
+    }
+
+    /** The API key a call may send when there is no bearer token: none for a signed-out person. */
+    private fun usableApiKey(): String? = synchronized(this) { if (keyBlocked) null else config.apiKey }
+
+    /** Whether a call would carry a bearer token or an API key. */
+    internal fun hasCredentials(): Boolean =
+        !config.bearerToken.isNullOrBlank() || !usableApiKey().isNullOrBlank()
+
     fun send(
         path: String,
         method: String,
@@ -266,7 +311,7 @@ class Transport(
     ): ai.norbix.sdk.core.realtime.RealtimeRequest {
         val base = requestBaseUrl().trimEnd('/')
         val qs = if (query.isEmpty()) "" else "?" + query.joinToString("&") { (k, v) -> "${enc(k)}=${enc(v)}" }
-        val token = config.bearerToken ?: config.apiKey
+        val token = config.bearerToken ?: usableApiKey()
         if (token.isNullOrBlank()) {
             throw NorbixError(
                 code = "NORBIX_NOT_AUTHENTICATED",
@@ -318,10 +363,11 @@ class Transport(
         if (scope == Scope.OPTIONAL) {
             // Auth is sent when the client has a token, never required — the
             // signed notification preview links open with the hash alone.
-            val token = bearerToken ?: config.bearerToken ?: config.apiKey
+            // The API key is never sent for a signed-out person (keyBlocked).
+            val token = bearerToken ?: config.bearerToken ?: usableApiKey()
             if (!token.isNullOrBlank()) builder.header("Authorization", "Bearer $token")
         } else if (scope != Scope.UNAUTHENTICATED) {
-            val token = bearerToken ?: config.bearerToken ?: config.apiKey
+            val token = bearerToken ?: config.bearerToken ?: usableApiKey()
             if (token.isNullOrBlank()) {
                 throw NorbixError(
                     code = "NORBIX_NOT_AUTHENTICATED",
