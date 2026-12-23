@@ -277,6 +277,33 @@ class MembershipModule(private val transport: Transport) {
         scope = Scope.PROJECT,
     )
 
+    /**
+     * GET /{version}/membership/authorization: the project's membership authorization settings
+     * (default roles, the roles a person may pick at sign-up, guests, verification, invitations,
+     * password reset). The answer's `result` is a `MembershipAuthorizationViewDto`.
+     */
+    fun getAuthorizationSettings(request: Map<String, Any?> = emptyMap()): Any? = transport.send(
+        path = "/{version}/membership/authorization",
+        method = "GET",
+        request = request,
+        scope = Scope.PROJECT,
+    )
+
+    /**
+     * PUT /{version}/membership/authorization: changes the project's membership authorization
+     * settings. Two ways: one setting at a time (`setting` names it, e.g.
+     * `"DefaultRegisterRole"` with `userRegistersAsRole`; an unknown name is refused), or, with
+     * `setting` left out, `defaultRoles` / `allowedRegistrationRoles` (role names; left out =
+     * kept, an empty list = none) and the guest fields. Field names are those of
+     * `UpdateAuthorizationSettings` in `references/hub.dtos.kt`.
+     */
+    fun updateAuthorizationSettings(request: Map<String, Any?> = emptyMap()): Any? = transport.send(
+        path = "/{version}/membership/authorization",
+        method = "PUT",
+        request = request,
+        scope = Scope.PROJECT,
+    )
+
     fun updatePasswordComplexity(request: Map<String, Any?> = emptyMap()): Any? = transport.send(
         path = "/{version}/membership/authorization/password-complexity",
         method = "PUT",
