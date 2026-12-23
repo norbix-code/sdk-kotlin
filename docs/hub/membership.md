@@ -26,6 +26,8 @@
 | `getMembershipIntegration` | `GET` | `/{version}/membership/integrations/{id}` | `project` |
 | `getMembershipIntegrations` | `GET` | `/{version}/membership/integrations` | `project` |
 | `saveMembershipIntegration` | `POST` | `/{version}/membership/integrations` | `project` |
+| `getAuthorizationSettings` | `GET` | `/{version}/membership/authorization` | `project` |
+| `updateAuthorizationSettings` | `PUT` | `/{version}/membership/authorization` | `project` |
 | `getPasskeySettings` | `GET` | `/{version}/membership/passkey/settings` | `project` |
 | `savePasskeySettings` | `POST` | `/{version}/membership/passkey/settings` | `project` |
 | `getUserAiPlan` | `GET` | `/{version}/membership/users/{userId}/ai-plan` | `project` |
