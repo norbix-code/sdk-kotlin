@@ -50,15 +50,4 @@ class PublicProjectsModuleTest {
             assertEquals(mapOf("displayName" to "Shop"), res)
         }
     }
-
-    @Test
-    fun getPublicProjectLegalHitsThePublicRouteWithoutAuth() {
-        withServer("""{"kind":"terms","body":"# Terms","available":true}""") { base, rec ->
-            val api = NorbixApi(projectId = "proj", apiKey = "k", baseUrl = base)
-            api.publicProjects.getPublicProjectLegal(projectId = "p1", kind = "terms")
-            assertEquals("GET", rec.method)
-            assertEquals("/v3/public/projects/p1/legal/terms", rec.path)
-            assertNull(rec.auth, "a legal page link must work without signing in")
-        }
-    }
 }

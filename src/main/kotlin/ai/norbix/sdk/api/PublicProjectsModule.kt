@@ -27,18 +27,4 @@ class PublicProjectsModule(private val transport: Transport) {
         scope = Scope.UNAUTHENTICATED,
     )
 
-    /**
-     * `GET /{version}/public/projects/{ProjectId}/legal/{Kind}`
-     *
-     * One public legal document of the project. When the project does not
-     * expose it, the answer has `available = false` — it never says why.
-     *
-     * @param kind `terms` or `privacy`.
-     */
-    fun getPublicProjectLegal(projectId: String, kind: String): Any? = transport.send(
-        path = "/{version}/public/projects/{ProjectId}/legal/{Kind}",
-        method = "GET",
-        request = mapOf("ProjectId" to projectId, "Kind" to kind),
-        scope = Scope.UNAUTHENTICATED,
-    )
 }

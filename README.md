@@ -777,11 +777,11 @@ Full guide (setup, snippets, errors): [docs/api/membership.md](docs/api/membersh
 
 ## Project settings, public config, MCP endpoint and AI service users
 
-- `hub.account`: `updateProjectAdminUrl`, `updateProjectLegalDocuments`,
-  `getAdminPortalStructure`, `assignAdminPortalServiceUser`. Saved legal
-  documents, the brand and the sign-in settings are always public.
-- `api.publicProjects`: `getPublicProjectConfig`, `getPublicProjectLegal` — no
-  sign-in; sent with no `Authorization` header.
+- `hub.account`: `updateProjectAdminUrl`, `getAdminPortalStructure`,
+  `assignAdminPortalServiceUser`. The brand and the sign-in settings are
+  always public.
+- `api.publicProjects`: `getPublicProjectConfig` — no sign-in; sent with no
+  `Authorization` header.
 - `hub.account`, AI service users: `createAiServiceUser`, `listAiServiceUsers`,
   `rotateAiServiceUserKey`, `revokeAiServiceUserKey`, `deleteAiServiceUser`.
 - `hub.account`, developer MCP endpoint: `sendMcpMessage`, `openMcpStream`,
@@ -789,8 +789,7 @@ Full guide (setup, snippets, errors): [docs/api/membership.md](docs/api/membersh
   from the `Mcp-Session-Id` answer header.
 
 ```kotlin
-hub.account.updateProjectLegalDocuments(mapOf("projectId" to projectId, "termsMarkdown" to "# Terms"))
-val terms = api.publicProjects.getPublicProjectLegal(projectId = projectId, kind = "terms")
+val config = api.publicProjects.getPublicProjectConfig(projectId = projectId)
 ```
 
 Tables and the MCP example: `docs/hub/account.md`, `docs/api/public_projects.md`.

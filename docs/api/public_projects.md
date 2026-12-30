@@ -6,10 +6,7 @@ client has a key (like the public file link).
 | Method | Verb | Path | Scope |
 | --- | --- | --- | --- |
 | `getPublicProjectConfig` | `GET` | `/{version}/public/projects/{ProjectId}/config` | `unauthenticated` |
-| `getPublicProjectLegal` | `GET` | `/{version}/public/projects/{ProjectId}/legal/{Kind}` | `unauthenticated` |
 
 ```kotlin
 val config = api.publicProjects.getPublicProjectConfig(projectId = "p1")
-val terms = api.publicProjects.getPublicProjectLegal(projectId = "p1", kind = "terms") // or "privacy"
-// {kind=terms, title=..., body=<markdown>, available=true}
 ```
