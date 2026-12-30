@@ -6,7 +6,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * Every admin-portal and legal settings route on `account` and the method that calls it, checked
+ * Every admin-portal settings route on `account` and the method that calls it, checked
  * against a throw-away local server (verb, resolved path, auth and project
  * headers). Never a real gateway, never a real provider.
  */
@@ -45,14 +45,13 @@ class AccountProjectSettingsRoutesTest {
 
     private val cases = listOf(
             Case("updateProjectAdminUrl", "PATCH", "/v3/account/projects/projectId1/settings/admin-url") { c -> c.account.updateProjectAdminUrl(mapOf("projectId" to "projectId1", "probe" to "value")) },
-            Case("updateProjectLegalDocuments", "PATCH", "/v3/account/projects/projectId1/settings/legal") { c -> c.account.updateProjectLegalDocuments(mapOf("projectId" to "projectId1", "probe" to "value")) },
             Case("getAdminPortalStructure", "GET", "/v3/account/projects/projectId1/admin-portal/structure") { c -> c.account.getAdminPortalStructure(mapOf("projectId" to "projectId1", "probe" to "value")) },
             Case("assignAdminPortalServiceUser", "PUT", "/v3/account/projects/projectId1/settings/admin-portal/service-user") { c -> c.account.assignAdminPortalServiceUser(mapOf("projectId" to "projectId1", "probe" to "value")) },
     )
 
     @Test
     fun everyRouteHitsTheExpectedPathAndVerb() {
-        assertEquals(4, cases.size)
+        assertEquals(3, cases.size)
         for (case in cases) {
             withServer { base, rec ->
                 val client = NorbixHub(projectId = "proj", bearerToken = "token", baseUrl = base)

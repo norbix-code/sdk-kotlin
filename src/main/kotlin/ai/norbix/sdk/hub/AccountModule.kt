@@ -538,18 +538,6 @@ class AccountModule(private val transport: Transport) {
     )
 
     /**
-     * `PATCH /{version}/account/projects/{projectId}/settings/legal`
-     *
-     * Save the project's terms and privacy texts (Markdown): keys `termsMarkdown`, `privacyMarkdown`.
-     */
-    fun updateProjectLegalDocuments(request: Map<String, Any?> = emptyMap()): Any? = transport.send(
-        path = "/{version}/account/projects/{projectId}/settings/legal",
-        method = "PATCH",
-        request = request,
-        scope = Scope.PROJECT,
-    )
-
-    /**
      * `GET /{version}/account/projects/{projectId}/admin-portal/structure`
      *
      * The admin portal's structure for the project.

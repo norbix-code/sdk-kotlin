@@ -71,15 +71,6 @@ open class GetPublicProjectConfig : RequestBase(), IReturn<PublicProjectConfigDt
     override fun getResponseType(): Any? = GetPublicProjectConfig.responseType
 }
 
-@Route(Path="/{version}/public/projects/{ProjectId}/legal/{Kind}", Verbs="GET")
-open class GetPublicProjectLegal : RequestBase(), IReturn<PublicLegalDocumentDto>
-{
-    open var projectId:String? = null
-    open var kind:String? = null
-    companion object { private val responseType = PublicLegalDocumentDto::class.java }
-    override fun getResponseType(): Any? = GetPublicProjectLegal.responseType
-}
-
 /**
 * Adds a file to one of the caller's own AI chats.
 */
@@ -5345,14 +5336,6 @@ open class PublicProjectConfigDto
     open var branding:PublicBrandDto? = null
     open var auth:PublicAuthDto? = null
     open var aiChat:PublicAiChatDto? = null
-}
-
-open class PublicLegalDocumentDto
-{
-    open var kind:String? = null
-    open var title:String? = null
-    open var body:String? = null
-    open var available:Boolean? = null
 }
 
 @DataContract

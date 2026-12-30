@@ -383,15 +383,6 @@ open class GetPublicProjectConfig : RequestBase(), IReturn<PublicProjectConfigDt
     override fun getResponseType(): Any? = GetPublicProjectConfig.responseType
 }
 
-@Route(Path="/{version}/public/projects/{ProjectId}/legal/{Kind}", Verbs="GET")
-open class GetPublicProjectLegal : RequestBase(), IReturn<PublicLegalDocumentDto>
-{
-    open var projectId:String? = null
-    open var kind:String? = null
-    companion object { private val responseType = PublicLegalDocumentDto::class.java }
-    override fun getResponseType(): Any? = GetPublicProjectLegal.responseType
-}
-
 /**
 * Check a trigger action's execution identity
 */
@@ -1783,28 +1774,6 @@ open class CheckProjectLanguages : CodeMashRequestBase(), IReturn<CheckProjectLa
     open var languages:ArrayList<String>? = null
     companion object { private val responseType = CheckProjectLanguagesResponse::class.java }
     override fun getResponseType(): Any? = CheckProjectLanguages.responseType
-}
-
-/**
-* Updates the project's public legal documents (Terms & Conditions, Privacy Policy)
-*/
-@Route(Path="/{version}/account/projects/{projectId}/settings/legal", Verbs="PATCH")
-@Api(Description="Updates the project's public legal documents (Terms & Conditions, Privacy Policy)")
-open class UpdateProjectLegalDocuments : CodeMashRequestBase(), IReturn<EmptyResponse>
-{
-    /**
-    * Terms & Conditions document, Markdown. Null/empty clears it.
-    */
-    @ApiMember(Description="Terms & Conditions document, Markdown. Null/empty clears it.")
-    open var termsMarkdown:String? = null
-
-    /**
-    * Privacy Policy document, Markdown. Null/empty clears it.
-    */
-    @ApiMember(Description="Privacy Policy document, Markdown. Null/empty clears it.")
-    open var privacyMarkdown:String? = null
-    companion object { private val responseType = EmptyResponse::class.java }
-    override fun getResponseType(): Any? = UpdateProjectLegalDocuments.responseType
 }
 
 /**
@@ -12989,14 +12958,6 @@ open class PublicProjectConfigDto
     open var aiChat:PublicAiChatDto? = null
 }
 
-open class PublicLegalDocumentDto
-{
-    open var kind:String? = null
-    open var title:String? = null
-    open var body:String? = null
-    open var available:Boolean? = null
-}
-
 @DataContract
 open class CheckTriggerExecutionIdentityResponse : ResponseBase()
 {
@@ -20523,10 +20484,8 @@ open class ProjectDto : IHasViewId, IBindableContract
     open var aiChat:ProjectAiSettingsDto? = null
 
     @DataMember
-    open var legalTermsMarkdown:String? = null
 
     @DataMember
-    open var legalPrivacyMarkdown:String? = null
 
     @DataMember
     open var environments:ArrayList<String> = ArrayList<String>()
