@@ -44,8 +44,9 @@
 | `socialSignInUrl` | — | builds `GET /{version}/membership/auth/social/{provider}?projectId=…` on the project host (a URL, not a call) | — |
 | `beginNativeSocialSignIn` | — | start URL (`returnUrl` = your app link + PKCE `codeChallenge`) and its `codeVerifier`; no call | — |
 | `signInWithIdToken` | `POST` | `/{version}/membership/auth/social/{Provider}/id-token` (native: a provider ID token or Facebook access token) | `unauthenticated` |
-| `NativeSocialSignIn.begin` / `.exchangeRequest` / `.idTokenRequest` (core, no client — optional) | — | the same start URL, the exchange and the id-token sign-in as plain requests; nothing sent | — |
-| `completeNativeSocialSignIn` | `POST` | reads the app callback, then `/{version}/membership/auth/social/{Provider}/exchange` (none for an error or a link code) | `unauthenticated` |
+| `mergeSocialSignIn` | `POST` | `/{version}/membership/auth/social/{Provider}/merge` (the merge step after `merge_required`: the existing account's password once) | `unauthenticated` |
+| `NativeSocialSignIn.begin` / `.exchangeRequest` / `.idTokenRequest` / `.mergeRequest` (core, no client — optional) | — | the same start URL, the exchange, the id-token sign-in and the merge as plain requests; nothing sent | — |
+| `completeNativeSocialSignIn` | `POST` | reads the app callback, then `/{version}/membership/auth/social/{Provider}/exchange` (none for an error, a link code or `merge_required`) | `unauthenticated` |
 
 ## Sign-up and marketing
 
@@ -83,7 +84,9 @@ There are two ways:
 
 Both end with the same answer: `bearerToken`, `userId`, `displayName`,
 `expiresAt`, `meta.credentialVersion`. The client does not store the token by
-itself; call `api.setBearerToken(…)`.
+itself; call `api.setBearerToken(…)`. Either way can stop one step short with
+`merge_required` — the e-mail belongs to a password account that never
+verified it — and go on with one password step: see "The merge step" below.
 
 ### The browser flow, step by step
 
@@ -295,6 +298,7 @@ suspend fun onCallback(intent: android.content.Intent) {
     when (val result = withContext(Dispatchers.IO) { api.membership.completeNativeSocialSignIn(callback, begun) }) {
         is SocialSignInResult.SignedIn -> api.setBearerToken(result.bearerToken)
         is SocialSignInResult.LinkCode -> { /* finish with api.membership.linkIdentity(…) as that user */ }
+        is SocialSignInResult.MergeRequired -> askForPassword(result) // see "The merge step" below
         is SocialSignInResult.Failed -> showError(result.error) // see "Errors" below
     }
 }
@@ -306,9 +310,12 @@ suspend fun onCallback(intent: android.content.Intent) {
   `codeChallenge`. Nothing is sent.
 - `api.membership.completeNativeSocialSignIn(callback, start)` reads the
   callback, makes the exchange and returns `SocialSignInResult.SignedIn(provider, answer)`,
-  `LinkCode(provider, code)` for `intent=link` (no call), or `Failed(error)` for
-  `?error=…` (no call) — `Failed("no_code")` when the callback has neither. A
-  refused exchange throws `NorbixError` (see "Errors").
+  `LinkCode(provider, code)` for `intent=link` (no call),
+  `MergeRequired(provider, ticket, email, codeVerifier, env)` for
+  `?error=merge_required&ticket=…` (no call; the start's verifier and env are
+  handed back for the merge), or `Failed(error)` for any other `?error=…` (no call) —
+  `Failed("no_code")` when the callback has neither. A refused exchange throws
+  `NorbixError` (see "Errors").
 - Always open the start in a Custom Tab (the system browser), never a
   `WebView`: Google refuses embedded web views, and the gateway's short
   `nb_social` cookie must stay in one browser (`error=state_mismatch` otherwise).
@@ -319,8 +326,9 @@ suspend fun onCallback(intent: android.content.Intent) {
 app that sends the calls with its own HTTP client:
 `NativeSocialSignIn.begin(projectId, provider, returnUrl, env = null, baseUrl = "https://api.norbix.ai")`,
 `SocialSignInReturn.parse(callback)`,
-`NativeSocialSignIn.exchangeRequest(projectId, back, start)` and
-`NativeSocialSignIn.idTokenRequest(…)`. Each request is
+`NativeSocialSignIn.exchangeRequest(projectId, back, start)`,
+`NativeSocialSignIn.idTokenRequest(…)` and
+`NativeSocialSignIn.mergeRequest(projectId, provider, ticket, password, codeVerifier)`. Each request is
 `SocialSignInExchangeRequest(url, headers, body)`: `POST` on the project host,
 `norbix-project-id`, `norbix-env` for a non-PROD environment, no credentials.
 
@@ -351,6 +359,7 @@ redirect(api.membership.socialSignInUrl(
 when (val r = api.membership.completeNativeSocialSignIn(request.fullUrl, session.remove("pkce") as String)) {
     is SocialSignInResult.SignedIn -> /* store r.bearerToken in the session */
     is SocialSignInResult.LinkCode -> /* finish with linkIdentity */
+    is SocialSignInResult.MergeRequired -> /* keep r in the session, show the password page (see "The merge step") */
     is SocialSignInResult.Failed -> /* show r.error */
 }
 ```
@@ -361,6 +370,84 @@ gateway binds the sign-in to the browser with its `nb_social` cookie, so the
 browser that starts must be the one that comes back. A `NorbixApi` instance
 shared between users must not keep one user's token: pass the token per call
 or use one client per user.
+
+### The merge step (`merge_required`)
+
+A person signs up with e-mail and password in a project that does not verify
+e-mails, then presses "Continue with Google" with the same e-mail. The
+provider proved the e-mail, the password account never did — so the sign-in
+does not end in `email_in_use`: the gateway answers `merge_required` with a
+short-lived ticket (5 minutes, 5 password tries). The app asks for the
+existing account's password once and calls `mergeSocialSignIn`; the gateway
+checks it, marks the e-mail verified, links the provider and signs the person
+in — the same answer as the exchange. Trusted providers only: Google, Apple,
+Facebook, GitHub.
+
+How the answer arrives:
+
+- **Browser way** — the app page gets
+  `?error=merge_required&provider=google&ticket=…&email=o%2A%2A%2A%40example.com`
+  (no code). `completeNativeSocialSignIn` returns
+  `SocialSignInResult.MergeRequired(provider, ticket, email, codeVerifier, env)`
+  without a call; `codeVerifier` and `env` are the start's, handed back because
+  the ticket is bound to the start's PKCE challenge and environment. `SocialSignInReturn.parse`
+  reads `ticket` / `email` and says `isMergeRequired`.
+- **Native way** — `signInWithIdToken` (and a bare `exchangeSocialSignInCode`)
+  throws a `NorbixError`, HTTP 409 `CM-ERRORS-MEMBERSHIP-068`;
+  `readSocialMergeRequired(error)` (`ai.norbix.sdk.core`) reads it as
+  `SocialMergeRequired(provider, ticket, email, message, nextStep)`, or `null`
+  for any other error.
+
+```kotlin
+// Browser way: the callback said merge_required.
+when (val result = api.membership.completeNativeSocialSignIn(callback, begun)) {
+    is SocialSignInResult.MergeRequired -> {
+        // Show one password field for result.email (masked, "o***@example.com"), then:
+        val signedIn = api.membership.mergeSocialSignIn(result, password) // provider, ticket, verifier and env from result
+        api.setBearerToken(signedIn.bearerToken)
+    }
+    else -> { /* SignedIn / LinkCode / Failed as above */ }
+}
+
+// Native way: the id-token sign-in said merge_required.
+try {
+    api.membership.signInWithIdToken("google", idToken = google.idToken, rawNonce = nonce.raw)
+} catch (e: NorbixError) {
+    val merge = readSocialMergeRequired(e) ?: throw e
+    // Ask for the password of merge.email, then (no codeVerifier: the start had no challenge):
+    val signedIn = api.membership.mergeSocialSignIn(merge.provider, merge.ticket, password)
+    api.setBearerToken(signedIn.bearerToken)
+}
+
+// A wrong password: show the tries left and ask again.
+try {
+    api.membership.mergeSocialSignIn(merge.provider, merge.ticket, password, codeVerifier)
+} catch (e: NorbixError) {
+    when (e.code) {
+        SOCIAL_MERGE_WRONG_PASSWORD_ERROR_CODE -> showTriesLeft(socialMergeAttemptsLeft(e)) // 4, 3, 2, 1, 0
+        SOCIAL_MERGE_TICKET_INVALID_ERROR_CODE -> startAgain() // spent, expired, or the verifier was wrong
+        else -> throw e
+    }
+}
+```
+
+- `api.membership.mergeSocialSignIn(provider, ticket, password, codeVerifier = null, env = null)`
+  → `SocialSignInResult.SignedIn`. `POST /v3/membership/auth/social/{provider}/merge`,
+  no credentials, body `{ ticket, password, codeVerifier? }`. `codeVerifier` is
+  required when the start had a `codeChallenge` (always after
+  `beginNativeSocialSignIn`); leave it out after an id-token sign-in. `env`:
+  the environment the start was built for (default: the client's).
+  `mergeSocialSignIn(merge: MergeRequired, password)` fills provider, ticket,
+  verifier and env from the completion.
+- Without a client: `NativeSocialSignIn.mergeRequest(projectId, provider, ticket, password, codeVerifier, env)`
+  builds the same `SocialSignInExchangeRequest`.
+- Constants in `ai.norbix.sdk.core`: `SOCIAL_MERGE_REQUIRED_ERROR_CODE` (068),
+  `SOCIAL_MERGE_WRONG_PASSWORD_ERROR_CODE` (069),
+  `SOCIAL_MERGE_TICKET_INVALID_ERROR_CODE` (070), `SOCIAL_MERGE_REQUIRED_REASON`
+  (`merge_required`).
+- Each wrong try also counts toward the account's own lockout. A gateway older
+  than the merge route answers 404 and keeps refusing the sign-in with
+  `email_in_use`.
 
 ### The calls one by one
 
@@ -409,6 +496,7 @@ api.membership.linkIdentity(mapOf("userId" to "usr_…", "code" to linkCode, "co
 
 On the app page (`?error=…`, `SocialSignInResult.Failed`): `access_denied` (or
 another provider error), `email_in_use`, `invite_only`, `user_blocked`,
+`merge_required` without a ticket (with one it is `SocialSignInResult.MergeRequired`),
 `state_mismatch` (the callback came back in another browser, or the cookie was
 lost — for example a WebView), `return_url_not_allowed`,
 `provider_not_available`, `integration_not_configured`, `provider_error`,
@@ -430,7 +518,17 @@ From `signInWithIdToken` (`NorbixError`): `CM-ERRORS-MEMBERSHIP-063` (the
 token is not valid — `meta.Reason` says why: signature, issuer, audience,
 expiry, nonce, already used; or the provider has no ID token, such as GitHub
 and X), `-049` (the provider is not offered in this environment), `-054`
-(refused: `email_in_use`, `invite_only`, `user_blocked`, …).
+(refused: `email_in_use`, `invite_only`, `user_blocked`, …), `-068` (409, the
+merge step — `readSocialMergeRequired(e)`; also from the exchange).
+
+From `mergeSocialSignIn` (`NorbixError`, every one with `context.Reason` and
+`context.NextStep`): `-069` (401, `wrong_password`, `context.AttemptsLeft`
+`"4"`..`"0"` — `socialMergeAttemptsLeft(e)`; at 0 the ticket is spent), `-070`
+(400, `ticket_invalid`: unknown, spent, expired, another provider, or a wrong
+or missing `codeVerifier` — start the sign-in again), `-054`
+(`account_locked` / `user_blocked`, after the password was checked), `-065`
+(a bad `mode`; the ticket is not touched), 404 from a gateway older than the
+route.
 
 From the link calls (`startLinkIdentity` / `linkIdentity`): `-055` (409, the
 provider account belongs to another user), `-056` (403, not yourself), `-058`

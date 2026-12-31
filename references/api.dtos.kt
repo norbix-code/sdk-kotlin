@@ -1122,6 +1122,53 @@ open class SignInWithSocialIdTokenRequest : CodeMashRequestBase(), IReturn<Socia
 
 /**
 * Membership
+* Hand-added from the gateway contract (feat/social-merge-step, docs/tasks/social-merge-step.md) until the next regeneration: the merge step of a social sign-in.
+*/
+@Route(Path="/{version}/membership/auth/social/{Provider}/merge", Verbs="POST")
+@Api(Description="Membership")
+@DataContract
+open class MergeSocialSignInRequest : CodeMashRequestBase(), IReturn<SocialSignInTokenResponse>
+{
+    /**
+    * google, apple, facebook or github — the provider of the merge_required answer.
+    */
+    @DataMember
+    @ApiMember(Description="google, apple, facebook or github — the provider of the merge_required answer.", IsRequired=true)
+    open var provider:String? = null
+
+    /**
+    * The ticket of the merge_required answer (CM-ERRORS-MEMBERSHIP-068 context.Ticket, or ?ticket= on the app page). 5 minutes, 5 password tries.
+    */
+    @DataMember
+    @ApiMember(Description="The ticket of the merge_required answer (CM-ERRORS-MEMBERSHIP-068 context.Ticket, or ?ticket= on the app page). 5 minutes, 5 password tries.", IsRequired=true)
+    open var ticket:String? = null
+
+    /**
+    * The existing account's password.
+    */
+    @DataMember
+    @ApiMember(Description="The existing account's password.", IsRequired=true)
+    open var password:String? = null
+
+    /**
+    * The PKCE code verifier of a web start. Required when the start had a codeChallenge; leave it out after a native id-token sign-in. Wrong or missing: CM-ERRORS-MEMBERSHIP-070, the ticket is spent.
+    */
+    @DataMember
+    @ApiMember(Description="The PKCE code verifier of a web start. Required when the start had a codeChallenge; leave it out after a native id-token sign-in. Wrong or missing: CM-ERRORS-MEMBERSHIP-070, the ticket is spent.")
+    open var codeVerifier:String? = null
+
+    /**
+    * How the sign-in ends: token (default), session or browserSession — as on the exchange. Unknown: CM-ERRORS-MEMBERSHIP-065 (the ticket is not touched).
+    */
+    @DataMember
+    @ApiMember(Description="How the sign-in ends: token (default), session or browserSession — as on the exchange. Unknown: CM-ERRORS-MEMBERSHIP-065 (the ticket is not touched).")
+    open var mode:String? = null
+    companion object { private val responseType = SocialSignInTokenResponse::class.java }
+    override fun getResponseType(): Any? = MergeSocialSignInRequest.responseType
+}
+
+/**
+* Membership
 */
 @Route(Path="/{version}/membership/auth/unblock", Verbs="PATCH")
 @Api(Description="Membership")
