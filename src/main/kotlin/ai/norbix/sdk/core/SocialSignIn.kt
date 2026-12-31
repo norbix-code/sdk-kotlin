@@ -7,7 +7,9 @@ import java.net.URLDecoder
  * platform-free half. Two ways: the native way (the provider's own sign-in
  * on the phone gives an ID token → `signInWithIdToken`) and the browser way
  * (start URL in a Custom Tab with `returnUrl` = the app link → callback →
- * exchange). The provider SDKs, opening the browser and catching the app
+ * exchange). Either way can stop at `merge_required` — the e-mail belongs to
+ * a password account that never verified it — and go on with one password
+ * step, `mergeSocialSignIn`. The provider SDKs, opening the browser and catching the app
  * link are the app's job; the docs carry copy-ready snippets
  * (docs/api/membership.md).
  */
@@ -34,16 +36,29 @@ data class NativeSocialSignInStart(
 /**
  * The query the gateway puts on the app page (the `returnUrl`, or the
  * environment's Admin Portal `/oauth/callback` when none was sent): `?code=…&provider=…` after a sign-in, `&intent=link` after a
- * link, or `?error=…`. Read with [parse].
+ * link, `?error=merge_required&provider=…&ticket=…&email=…` when the
+ * existing password account has to be joined first (see [isMergeRequired]),
+ * or `?error=…`. Read with [parse].
  */
 data class SocialSignInReturn(
     val code: String? = null,
     val provider: String? = null,
     val intent: String? = null,
     val error: String? = null,
+    /** The merge ticket of `error=merge_required` (5 minutes, 5 password tries). */
+    val ticket: String? = null,
+    /** With `merge_required`: the existing account's e-mail, masked (`o***@example.com`). */
+    val email: String? = null,
 ) {
     /** `true` when the code is a link code (`intent=link`): finish with `linkIdentity`, not the exchange. */
     val isLink: Boolean get() = intent.equals("link", ignoreCase = true)
+
+    /**
+     * `true` when the gateway asks for the merge step: `error=merge_required`
+     * with a [ticket]. Ask for the existing account's password and call
+     * `mergeSocialSignIn(provider, ticket, password, codeVerifier)`.
+     */
+    val isMergeRequired: Boolean get() = error == SOCIAL_MERGE_REQUIRED_REASON && !ticket.isNullOrEmpty()
 
     companion object {
         /**
@@ -75,7 +90,14 @@ data class SocialSignInReturn(
                 values.putIfAbsent(key, value)
             }
             fun v(name: String) = values[name]?.ifEmpty { null }
-            return SocialSignInReturn(code = v("code"), provider = v("provider"), intent = v("intent"), error = v("error"))
+            return SocialSignInReturn(
+                code = v("code"),
+                provider = v("provider"),
+                intent = v("intent"),
+                error = v("error"),
+                ticket = v("ticket"),
+                email = v("email"),
+            )
         }
 
         private fun decode(text: String): String =
@@ -107,21 +129,130 @@ sealed class SocialSignInResult {
     }
 
     /**
+     * The gateway sent `?error=merge_required` (no call was made): the
+     * provider proved an e-mail that one of the project's password accounts
+     * has but never verified. Show one password step for that account
+     * ([email] is masked, `o***@example.com`) and call
+     * `mergeSocialSignIn(provider, ticket, password, codeVerifier)` —
+     * [codeVerifier] is the start's verifier, handed back here because the
+     * merge needs it (the ticket is bound to the start's PKCE challenge), and
+     * [env] is the environment the start was built for (the ticket is bound
+     * to it too). The ticket lives 5 minutes and allows 5 password tries.
+     */
+    data class MergeRequired(
+        val provider: String,
+        val ticket: String,
+        val email: String?,
+        val codeVerifier: String?,
+        val env: String? = null,
+    ) : SocialSignInResult() {
+        override fun toString(): String = "MergeRequired(provider=$provider, ticket=***, email=$email, codeVerifier=***, env=$env)"
+    }
+
+    /**
      * The gateway sent `?error=…` (no call was made): `access_denied` (or
      * another provider error), `email_in_use`, `invite_only`, `user_blocked`,
      * `state_mismatch`, `return_url_not_allowed`, `provider_not_available`,
      * `integration_not_configured`, `provider_error`, `account_not_ready`,
      * `no_users_database`, `sign_in_refused`, `no_code` — or `no_code` from
-     * the SDK when the callback carried neither a code nor an error.
+     * the SDK when the callback carried neither a code nor an error. A
+     * `merge_required` without a ticket lands here too.
      */
     data class Failed(val error: String) : SocialSignInResult()
 }
 
+/** The `context.Reason` / `?error=` value of the merge step: the existing password account has to be joined first. */
+const val SOCIAL_MERGE_REQUIRED_REASON: String = "merge_required"
+
 /**
- * The exchange (or the ID-token sign-in) as a plain request, for an app that
- * sends it with its own HTTP client (OkHttp, Ktor, `HttpURLConnection`):
- * `POST` [url] with [headers] and the JSON [body]. No credentials: both
- * calls are anonymous.
+ * The gateway's code for "merge required" (HTTP 409 from the id-token
+ * sign-in or the exchange): `responseStatus.errors[0].context` carries
+ * `Reason=merge_required`, `NextStep`, `Provider`, `Email` (masked) and
+ * `Ticket`. Read it with [readSocialMergeRequired].
+ */
+const val SOCIAL_MERGE_REQUIRED_ERROR_CODE: String = "CM-ERRORS-MEMBERSHIP-068"
+
+/** The merge route's 401: the password is wrong; `context.AttemptsLeft` (`"4"`..`"0"`) says how many tries are left. See [socialMergeAttemptsLeft]. */
+const val SOCIAL_MERGE_WRONG_PASSWORD_ERROR_CODE: String = "CM-ERRORS-MEMBERSHIP-069"
+
+/** The merge route's 400: the ticket is unknown, spent, expired, for another provider, or the PKCE verifier was wrong or missing (the ticket is then spent). Start the sign-in again. */
+const val SOCIAL_MERGE_TICKET_INVALID_ERROR_CODE: String = "CM-ERRORS-MEMBERSHIP-070"
+
+/**
+ * The merge step of a social sign-in as the gateway described it in a
+ * `CM-ERRORS-MEMBERSHIP-068` answer, read by [readSocialMergeRequired]:
+ * show one password step for the existing account ([email] is masked) and call
+ * `mergeSocialSignIn(provider, ticket, password, codeVerifier)`.
+ */
+data class SocialMergeRequired(
+    val provider: String,
+    val ticket: String,
+    /** The existing account's e-mail, masked (`o***@example.com`). */
+    val email: String?,
+    /** The gateway's explanation. */
+    val message: String?,
+    /** What the app does now, in words (`context.NextStep`). */
+    val nextStep: String?,
+) {
+    override fun toString(): String = "SocialMergeRequired(provider=$provider, ticket=***, email=$email, message=$message, nextStep=$nextStep)"
+}
+
+/**
+ * The merge step a refused `signInWithIdToken` / `exchangeSocialSignInCode`
+ * asks for, or `null` when [error] is anything else: a [NorbixError] whose
+ * own code, or the code of an error in its list, is
+ * [SOCIAL_MERGE_REQUIRED_ERROR_CODE], with `Ticket` and `Provider` in that
+ * error's `context`. On the web the same answer arrives as
+ * `?error=merge_required` on the app page ([SocialSignInReturn.isMergeRequired],
+ * [SocialSignInResult.MergeRequired]).
+ */
+fun readSocialMergeRequired(error: Throwable?): SocialMergeRequired? {
+    val norbix = error as? NorbixError ?: return null
+    val item = norbix.errors.firstOrNull { it.errorCode == SOCIAL_MERGE_REQUIRED_ERROR_CODE }
+    if (item == null && norbix.code != SOCIAL_MERGE_REQUIRED_ERROR_CODE) return null
+    val context = item?.context ?: norbix.errors.firstOrNull { it.context.isNotEmpty() }?.context ?: emptyMap()
+    fun v(name: String): String? = contextValue(context, name)
+    val ticket = v("Ticket") ?: return null
+    val provider = v("Provider") ?: return null
+    return SocialMergeRequired(
+        provider = provider,
+        ticket = ticket,
+        email = v("Email"),
+        message = item?.message ?: norbix.message,
+        nextStep = v("NextStep"),
+    )
+}
+
+/**
+ * The password tries left after a merge refused with
+ * [SOCIAL_MERGE_WRONG_PASSWORD_ERROR_CODE] (`context.AttemptsLeft`, 4 down to
+ * 0 — at 0 the ticket is spent: start the sign-in again), or `null` when
+ * [error] is anything else or carries no count.
+ */
+fun socialMergeAttemptsLeft(error: Throwable?): Int? {
+    val norbix = error as? NorbixError ?: return null
+    val item = norbix.errors.firstOrNull { it.errorCode == SOCIAL_MERGE_WRONG_PASSWORD_ERROR_CODE }
+    if (item == null && norbix.code != SOCIAL_MERGE_WRONG_PASSWORD_ERROR_CODE) return null
+    val context = item?.context ?: norbix.errors.firstOrNull { it.context.isNotEmpty() }?.context ?: emptyMap()
+    return contextValue(context, "AttemptsLeft")?.trim()?.toIntOrNull()
+}
+
+/** A context value by name, whatever the casing of the key (`Ticket` / `ticket`); numbers are read as text. */
+private fun contextValue(context: Map<String, Any?>, name: String): String? {
+    val key = context.keys.firstOrNull { it.equals(name, ignoreCase = true) } ?: return null
+    return when (val value = context[key]) {
+        null -> null
+        is String -> value.takeIf { it.isNotEmpty() }
+        is Number -> if (value.toDouble() == kotlin.math.floor(value.toDouble())) value.toLong().toString() else value.toString()
+        else -> value.toString().takeIf { it.isNotEmpty() }
+    }
+}
+
+/**
+ * The exchange, the ID-token sign-in or the merge step as a plain request,
+ * for an app that sends it with its own HTTP client (OkHttp, Ktor,
+ * `HttpURLConnection`): `POST` [url] with [headers] and the JSON [body]. No
+ * credentials: all three calls are anonymous.
  */
 data class SocialSignInExchangeRequest(
     val url: String,
@@ -284,6 +415,51 @@ object NativeSocialSignIn {
         rawNonce?.ifBlank { null }?.let { body["rawNonce"] = it }
         givenName?.trim()?.ifEmpty { null }?.let { body["givenName"] = it }
         familyName?.trim()?.ifEmpty { null }?.let { body["familyName"] = it }
+        return body
+    }
+
+    /**
+     * The merge step as a plain request: `POST` on the project host's
+     * `/{version}/membership/auth/social/{provider}/merge` with the
+     * `norbix-project-id` header, `norbix-env` for a non-PROD [env], and the
+     * body `{ ticket, password, codeVerifier? }` — [codeVerifier] is the
+     * start's verifier (required when the start had a `codeChallenge`, so
+     * always for `begin`; leave it out after an id-token sign-in). Same
+     * answer as the exchange. Nothing is sent.
+     */
+    fun mergeRequest(
+        projectId: String,
+        provider: String,
+        ticket: String,
+        password: String,
+        codeVerifier: String? = null,
+        env: String? = null,
+        baseUrl: String = DEFAULT_API_URL,
+        version: String = "v3",
+    ): SocialSignInExchangeRequest {
+        val body = mergeBody(provider, ticket, password, codeVerifier)
+        val root = projectApiBaseUrl(baseUrl, projectId).project.trimEnd('/')
+        val headers = linkedMapOf("Content-Type" to "application/json", "norbix-project-id" to projectId)
+        env?.ifBlank { null }?.takeIf { it != "PROD" }?.let { headers["norbix-env"] = it }
+        return SocialSignInExchangeRequest(
+            url = "$root/$version/membership/auth/social/$provider/merge",
+            headers = headers,
+            body = body,
+        )
+    }
+
+    /** The merge body: `ticket` and `password` are required, `codeVerifier` only when given (blank = not given). */
+    internal fun mergeBody(
+        provider: String,
+        ticket: String,
+        password: String,
+        codeVerifier: String?,
+    ): LinkedHashMap<String, String> {
+        requireProvider(provider)
+        require(ticket.isNotBlank()) { "ticket is required: the ticket of the merge_required answer." }
+        require(password.isNotEmpty()) { "password is required: the existing account's password." }
+        val body = linkedMapOf("ticket" to ticket, "password" to password)
+        codeVerifier?.ifBlank { null }?.let { body["codeVerifier"] = it }
         return body
     }
 

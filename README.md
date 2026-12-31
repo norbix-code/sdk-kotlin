@@ -771,6 +771,14 @@ the same host the API calls use.
   `completeNativeSocialSignIn(callback, start)` → `SignedIn` / `LinkCode` / `Failed`.
 - **JVM server (web):** `socialSignInUrl(provider, returnUrl = …, codeChallenge = …)`, then
   `completeNativeSocialSignIn` (or `exchangeSocialSignInCode`) on the return page.
+- **The merge step:** when the provider proves an e-mail that a password account has but never
+  verified, the sign-in answers `merge_required` with a 5-minute ticket instead of `email_in_use` —
+  `SocialSignInResult.MergeRequired(provider, ticket, email, codeVerifier, env)` from
+  `completeNativeSocialSignIn`, or a 409 `CM-ERRORS-MEMBERSHIP-068` read with
+  `readSocialMergeRequired(e)` after `signInWithIdToken`. Ask for that account's password once and
+  call `api.membership.mergeSocialSignIn(provider, ticket, password, codeVerifier)` (or
+  `mergeSocialSignIn(result, password)`): the e-mail is verified, the provider linked, the person
+  signed in. A wrong password is `-069` with `socialMergeAttemptsLeft(e)` tries left (5 per ticket).
 - Links: `startLinkIdentity` and `linkIdentity`.
 
 Full guide (setup, snippets, errors): [docs/api/membership.md](docs/api/membership.md#social-sign-in-and-link-identity).

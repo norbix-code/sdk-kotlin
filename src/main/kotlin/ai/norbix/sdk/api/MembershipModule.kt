@@ -388,7 +388,10 @@ class MembershipModule(private val transport: Transport) {
      * Sends no credentials. The client does not store the token: call
      * `setBearerToken`. A refusal throws [ai.norbix.sdk.core.NorbixError]:
      * `CM-ERRORS-MEMBERSHIP-063` (token not valid, `meta.Reason`), `-049`
-     * (provider not offered), `-054` (refused: `email_in_use`, `invite_only`, …).
+     * (provider not offered), `-054` (refused: `email_in_use`, `invite_only`, …),
+     * `-068` (409, the merge step: the e-mail belongs to a password account
+     * that never verified it — read it with
+     * [ai.norbix.sdk.core.readSocialMergeRequired] and go on with [mergeSocialSignIn]).
      */
     fun signInWithIdToken(
         provider: String,
@@ -412,8 +415,68 @@ class MembershipModule(private val transport: Transport) {
     }
 
     /**
+     * `POST /{version}/membership/auth/social/{Provider}/merge` — the merge
+     * step of a social sign-in. A sign-in with a trusted provider (Google,
+     * Apple, Facebook, GitHub) whose e-mail belongs to a password account
+     * that never verified it does not end in `email_in_use` any more: it
+     * answers `merge_required` with a short-lived [ticket] (5 minutes) —
+     * `?error=merge_required` on the app page ([SocialSignInResult.MergeRequired]
+     * from [completeNativeSocialSignIn]) or a 409 `CM-ERRORS-MEMBERSHIP-068`
+     * from [signInWithIdToken] / [exchangeSocialSignInCode]
+     * ([ai.norbix.sdk.core.readSocialMergeRequired]). Ask the person for that
+     * account's [password] once and call this: the gateway checks it, marks
+     * the e-mail verified, links the provider and signs the person in. Same
+     * answer as the exchange (`bearerToken`, `userId`, `displayName`,
+     * `expiresAt`, `meta.credentialVersion`), as [SocialSignInResult.SignedIn].
+     *
+     * - [provider]: the provider of the `merge_required` answer.
+     * - [codeVerifier]: the start's PKCE verifier — required when the start
+     *   had a `codeChallenge` (always after [beginNativeSocialSignIn]:
+     *   [SocialSignInResult.MergeRequired.codeVerifier] hands it back); leave
+     *   it out after an id-token sign-in. A wrong or missing verifier spends
+     *   the ticket.
+     * - [env]: the environment the start was built for (default: the client's).
+     *
+     * Sends no credentials. The client does not store the token: call
+     * `setBearerToken`. A refusal throws [ai.norbix.sdk.core.NorbixError]:
+     * `CM-ERRORS-MEMBERSHIP-069` (401, wrong password; `context.AttemptsLeft`
+     * — [ai.norbix.sdk.core.socialMergeAttemptsLeft] — counts 4 down to 0; 5
+     * tries per ticket, each also counts toward the account's own lockout; at
+     * 0 the ticket is spent), `-070` (400, the ticket is unknown, spent,
+     * expired, for another provider, or the verifier was wrong or missing:
+     * start the sign-in again), `-054` (`account_locked` / `user_blocked`,
+     * after the password was checked). A gateway older than this route
+     * answers 404 and still refuses the sign-in with `email_in_use`.
+     */
+    fun mergeSocialSignIn(
+        provider: String,
+        ticket: String,
+        password: String,
+        codeVerifier: String? = null,
+        env: String? = null,
+    ): SocialSignInResult.SignedIn {
+        val body = NativeSocialSignIn.mergeBody(provider, ticket, password, codeVerifier)
+        val answer = transport.send(
+            path = "/{version}/membership/auth/social/{Provider}/merge",
+            method = "POST",
+            request = mapOf<String, Any?>("provider" to provider) + body,
+            scope = Scope.UNAUTHENTICATED,
+            env = env?.ifBlank { null },
+        )
+        val map = (answer as? Map<*, *>)?.entries?.associate { (k, v) -> k.toString() to v } ?: emptyMap()
+        return SocialSignInResult.SignedIn(provider, map)
+    }
+
+    /** [mergeSocialSignIn] for the [merge] a [completeNativeSocialSignIn] answered: its provider, ticket, verifier and env (unless [env] is given). */
+    fun mergeSocialSignIn(merge: SocialSignInResult.MergeRequired, password: String, env: String? = null): SocialSignInResult.SignedIn =
+        mergeSocialSignIn(merge.provider, merge.ticket, password, merge.codeVerifier, env?.ifBlank { null } ?: merge.env)
+
+    /**
      * Native pair, second half: reads the app's [callback] (the whole URI or
      * only its query) and
+     * - `?error=merge_required&ticket=…&provider=…` → [SocialSignInResult.MergeRequired]
+     *   with the [codeVerifier] and [env] handed back, no call (ask for the
+     *   existing account's password, then [mergeSocialSignIn]);
      * - `?error=…` → [SocialSignInResult.Failed], no call;
      * - `?intent=link&code=…` → [SocialSignInResult.LinkCode], no call
      *   (finish with [linkIdentity] and the same verifier);
@@ -436,9 +499,14 @@ class MembershipModule(private val transport: Transport) {
         env: String? = null,
     ): SocialSignInResult {
         val back = SocialSignInReturn.parse(callback)
+        val slug = back.provider ?: provider?.ifBlank { null }
+        if (back.isMergeRequired && slug != null) {
+            // The callback is outside input and the slug goes into the merge's path: letters, digits, - and _ only.
+            NativeSocialSignIn.requireProvider(slug)
+            return SocialSignInResult.MergeRequired(slug, back.ticket!!, back.email, codeVerifier.ifBlank { null }, env?.ifBlank { null })
+        }
         back.error?.let { return SocialSignInResult.Failed(it) }
         val code = back.code ?: return SocialSignInResult.Failed("no_code")
-        val slug = back.provider ?: provider?.ifBlank { null }
         if (back.isLink) return SocialSignInResult.LinkCode(slug, code)
         require(slug != null) { "The callback names no provider; pass provider." }
         // The callback is outside input and the slug goes into the path: letters, digits, - and _ only.
